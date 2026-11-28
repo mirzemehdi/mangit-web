@@ -17,7 +17,7 @@ In desktop Chrome, Gemini Nano reads the speech bubbles on your own computer; on
 
 <a href="https://apps.apple.com/app/mangit/id6756326988?pt=126724485&ct=github&mt=8"><img src="https://mangit.app/images/download_appstore.svg" alt="Download Mangit on the App Store" height="50" /></a>&nbsp;&nbsp;<a href="https://play.google.com/store/apps/details?id=com.measify.mangit&referrer=utm_source%3Dgithub%26utm_medium%3Dreadme%26utm_campaign%3Dmangit_web"><img src="https://mangit.app/images/download_playstore.png" alt="Get Mangit on Google Play" height="50" /></a>
 
-[Website](https://mangit.app/?utm_source=github&utm_medium=readme) · [Web translator](https://mangit.app/translate/?utm_source=github&utm_medium=readme) · [Chrome extension](#install-the-extension) · [How it works](#how-the-hybrid-works) · [Results](#results)
+[Website](https://mangit.app/?utm_source=github&utm_medium=readme) · [Web translator](https://mangit.app/translate/?utm_source=github&utm_medium=readme) · [Chrome extension](https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm?utm_source=github&utm_medium=readme) · [How it works](#how-the-hybrid-works) · [Results](#results)
 
 </div>
 
@@ -26,7 +26,7 @@ In desktop Chrome, Gemini Nano reads the speech bubbles on your own computer; on
 - **Translate manga online:** open [mangit.app/translate](https://mangit.app/translate/?utm_source=github&utm_medium=readme), drop in a page and read it in English or 13 other languages. Japanese, Korean and Chinese manga, manhwa, manhua and webtoon pages. No install, no account.
 - **Whole chapters:** open a PDF, CBZ, CBR or EPUB chapter, translate every page, and download it translated as CBZ or PDF. Files are read in the browser and never uploaded.
 - **Private by default:** in On-device mode Gemini Nano reads every bubble on your computer and nothing leaves it, even offline. Hybrid mode sends only the hard bubbles, such as vertical Japanese, to the cloud.
-- **Mangit for Chrome:** the same engine as a Chrome extension that translates the manga page you're reading on any website, from a side panel. [Install](#install-the-extension)
+- **Mangit for Chrome:** the same engine as a Chrome extension that translates the manga page you're reading on any website, from a side panel. [Add to Chrome](https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm?utm_source=github&utm_medium=readme)
 - **Learn as you read:** hover any bubble to see the original text, the translation and which model read it.
 - **Open source:** Apache 2.0. Built on the [Firebase AI Logic](https://firebase.google.com/docs/ai-logic) hybrid inference SDK for [#BuildHybridAI](https://firebasehybridaihackathon.devpost.com/).
 
@@ -120,6 +120,10 @@ Everything about routing and cost can be changed without a new release:
 In an emergency (unexpected traffic, a bad model), set `cloud_enabled` to 0 and publish: open pages stop calling the cloud within 5 minutes.
 
 ## Install the extension
+
+**[Add Mangit to Chrome from the Chrome Web Store](https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm?utm_source=github&utm_medium=readme)**, then open a manga page (or the [demo reader](https://mangit.app/translate/reader.html)), click the Mangit icon and press **Translate this page** (Alt+T).
+
+Or load the exact submitted build by hand:
 
 1. Download `mangit-web-extension.zip` from the [latest release](https://github.com/mirzemehdi/mangit-web/releases/latest) and unzip it.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the folder.

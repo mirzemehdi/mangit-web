@@ -24,7 +24,7 @@ What it does:
 
 If you're on desktop Chrome it can also run on your own computer with Gemini Nano (the AI built into Chrome), so nothing gets uploaded at all. Files you open are never uploaded in any mode, only small crops of the speech bubbles go to the cloud if you use Cloud mode.
 
-There's also a Chrome extension that does the same thing on whatever site you're reading on, in a side panel. It's waiting for Chrome Web Store review, I'll drop the link in the comments when it's live.
+There's also a free Chrome extension that does the same thing on whatever site you're reading on, in a side panel: https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm
 
 It's open source: https://github.com/mirzemehdi/mangit-web
 

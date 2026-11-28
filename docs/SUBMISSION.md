@@ -9,7 +9,8 @@ Platform: **Web (Chrome)**. Paste each section into the matching Devpost field.
 **Links**
 - Try it (no install): https://mangit.app/translate/
 - Code (Apache 2.0): https://github.com/mirzemehdi/mangit-web
-- Extension build for judges: https://github.com/mirzemehdi/mangit-web/releases/latest
+- Chrome extension (Chrome Web Store): https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm
+- Extension build for judges (same code, judging App Check token): https://github.com/mirzemehdi/mangit-web/releases/latest
 - Demo video: https://youtu.be/3LdZATQYbgc
 
 ---
@@ -22,7 +23,7 @@ We build [Mangit](https://mangit.app), a mobile app that translates manga, manhw
 
 Mangit Web translates the speech bubbles on the page you're reading and letters the translation over them.
 
-- **Chrome extension:** one click on the Mangit icon (or Alt+T) opens the side panel and translates the page. Works on the page you're on, and with **auto-translate** new bubbles translate by themselves as you scroll, without paying twice for bubbles already done. It only asks for access to the site you're reading (activeTab plus an optional per-site grant), never all sites at install. Submitted to the Chrome Web Store.
+- **Chrome extension:** one click on the Mangit icon (or Alt+T) opens the side panel and translates the page. Works on the page you're on, and with **auto-translate** new bubbles translate by themselves as you scroll, without paying twice for bubbles already done. It only asks for access to the site you're reading (activeTab plus an optional per-site grant), never all sites at install. Live on the [Chrome Web Store](https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm).
 - **Web demo:** drop in a page, or try our demo chapters, at mangit.app/translate.
 - **Three modes:** Hybrid (default), On-device (nothing leaves the computer, works offline) and Cloud.
 - **You can see where the AI ran:** each bubble has a small mark (on your computer or cloud), the panel counts how many bubble images went to the cloud, and hovering a bubble shows the original text, the translation and which model read it. The hover card also makes it useful for language learners.
@@ -83,7 +84,6 @@ Hybrid gets most of the cloud's accuracy while keeping almost two thirds of bubb
 
 - Bring the same on-device path to the Mangit apps through Firebase AI Logic on Android (Gemini Nano) and iOS (Apple Foundation Models), so phones can translate offline too.
 - Sound effects, and text drawn outside bubbles.
-- Public Chrome Web Store listing (submitted, in review).
 
 ## Built with
 
@@ -102,6 +102,6 @@ firebase-ai-logic, gemini-nano, chrome-prompt-api, gemini, agent-platform, fireb
 ## Testing instructions for judges
 
 1. Easiest: open https://mangit.app/translate, pick a chapter and press **Translate page**. In desktop Chrome with Gemini Nano, Hybrid runs partly on-device; otherwise it uses the cloud.
-2. Extension: download `mangit-web-extension.zip` from the latest release, unzip, `chrome://extensions` → Developer mode → **Load unpacked**. Open https://mangit.app/translate/reader?c=ko_office and click the Mangit icon in the toolbar: the side panel opens and the page translates in one click (choose **Cloud**, or Hybrid with Nano, in the panel). Then scroll: with **Auto-translate as I scroll** on, new bubbles translate by themselves.
+2. Extension: install it from the Chrome Web Store (https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm), or load the exact submitted build: download `mangit-web-extension.zip` from the latest release, unzip, `chrome://extensions` → Developer mode → **Load unpacked**. Open https://mangit.app/translate/reader?c=ko_office and click the Mangit icon in the toolbar: the side panel opens and the page translates in one click (choose **Cloud**, or Hybrid with Nano, in the panel). Then scroll: with **Auto-translate as I scroll** on, new bubbles translate by themselves.
 3. For Gemini Nano: Chrome 139+ on desktop, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, relaunch, then use **Set up on-device** in the side panel (one-time download).
 4. Try **On-device** with Wi-Fi off: it keeps translating.
