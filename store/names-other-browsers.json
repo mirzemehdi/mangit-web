@@ -1,0 +1,74 @@
+{
+ "en": {
+  "extName": {
+   "message": "Mangit: Manga Translator"
+  },
+  "extDesc": {
+   "message": "Translate manga, manhwa and manhua on any website. Free, about 2 seconds a page, right in your browser."
+  }
+ },
+ "ja": {
+  "extName": {
+   "message": "Mangit: マンガ翻訳"
+  },
+  "extDesc": {
+   "message": "どのサイトでもマンガ・マンファ・マンホアを翻訳。無料で1ページ約2秒。"
+  }
+ },
+ "ko": {
+  "extName": {
+   "message": "Mangit: 만화 번역기"
+  },
+  "extDesc": {
+   "message": "어느 사이트에서나 망가, 웹툰, 중국 만화를 번역하세요. 무료, 페이지당 약 2초."
+  }
+ },
+ "zh_CN": {
+  "extName": {
+   "message": "Mangit：漫画翻译器"
+  },
+  "extDesc": {
+   "message": "在任何网站翻译日漫、韩漫和国漫。免费，每页约 2 秒。"
+  }
+ },
+ "zh_TW": {
+  "extName": {
+   "message": "Mangit：漫畫翻譯器"
+  },
+  "extDesc": {
+   "message": "在任何網站翻譯日漫、韓漫與國漫。免費，每頁約 2 秒。"
+  }
+ },
+ "es": {
+  "extName": {
+   "message": "Mangit: traductor de manga"
+  },
+  "extDesc": {
+   "message": "Traduce manga, manhwa y manhua en cualquier web. Gratis, unos 2 segundos por página."
+  }
+ },
+ "pt_BR": {
+  "extName": {
+   "message": "Mangit: tradutor de mangá"
+  },
+  "extDesc": {
+   "message": "Traduza mangá, manhwa e manhua em qualquer site. Grátis, cerca de 2 segundos por página."
+  }
+ },
+ "id": {
+  "extName": {
+   "message": "Mangit: Penerjemah Manga"
+  },
+  "extDesc": {
+   "message": "Terjemahkan manga, manhwa, dan manhua di situs mana pun. Gratis, sekitar 2 detik per halaman."
+  }
+ },
+ "vi": {
+  "extName": {
+   "message": "Mangit: Dịch truyện tranh"
+  },
+  "extDesc": {
+   "message": "Dịch manga, manhwa và manhua trên mọi trang web. Miễn phí, khoảng 2 giây mỗi trang."
+  }
+ }
+}

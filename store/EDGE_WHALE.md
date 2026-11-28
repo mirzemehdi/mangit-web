@@ -1,5 +1,13 @@
 # Microsoft Edge Add-ons and Naver Whale Store: Mangit
 
+## Status (2026-11-28)
+- **Whale:** item `nbjigllfooamghggkkgeelcnklijfohi`, 0.2.6 **under review**, Public, Productivity, developer Measify Kft
+  (Naver account "mea"). Listing: English (default) + Korean descriptions, icon, 3 common screenshots, keywords.
+  Store name in Whale/Edge builds is browser-neutral ("Mangit: Manga Translator", from `store/names-other-browsers.json`).
+- **Edge:** blocked. Partner Center enrollment (measify@gmail.com, company Measify Kft) stopped at Microsoft's trust check,
+  error 715-123225, correlation ef5bb176-2af4-4506-bc51-c5f15f4a499a. Next: retry from a normal browser without VPN, or
+  open a Partner Center support ticket with those IDs.
+
 Same code as the Chrome Web Store package, built with `node scripts/build.mjs --store=edge` / `--store=whale`
 (the store App Check token; the Chrome-only "Rate Mangit" ask is switched off in these builds).
 

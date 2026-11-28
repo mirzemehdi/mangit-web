@@ -80,6 +80,15 @@ for (const f of ["sidepanel.html", "sidepanel.css", "overlay.css"]) cpSync(`src/
   const manifest = JSON.parse(readFileSync("src/manifest.json", "utf8"));
   if (!store) manifest.host_permissions = ["<all_urls>"];
   writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2));
+  // Edge / Whale: the store name and summary come from _locales and must not say "for Chrome" or promise
+  // Chrome's on-device AI, so those builds take browser-neutral names from store/names-other-browsers.json.
+  if (storeName && storeName !== "chrome") {
+    const names = JSON.parse(readFileSync("store/names-other-browsers.json", "utf8"));
+    for (const [loc, msgs] of Object.entries(names)) {
+      const file = `dist/_locales/${loc}/messages.json`;
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), ...msgs }, null, 2));
+    }
+  }
 }
 const extDefine = defines({
   LENS_TARGET: "extension",
