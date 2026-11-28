@@ -127,7 +127,7 @@ h3 { margin: 0 0 var(--s1); font-size: 18.5px; font-weight: 600; }
 .bench th, .bench td { padding: var(--s2) var(--s4); border-bottom: 1px solid var(--hair); text-align: right; }
 .bench th:first-child, .bench td:first-child { text-align: left; }
 .bench thead th { color: var(--text-2); font-weight: 600; font-size: 14px; }
-.install-cta { margin: 0 0 var(--s4); }
+.install .install-cta { margin: var(--s5) 0; }
 .install-steps { margin: 0 0 var(--s5); padding-left: 1.3em; display: grid; gap: var(--s2); }
 .app-note { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--hair); }
 .app-note p { color: var(--text-2) !important; }
