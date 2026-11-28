@@ -15,7 +15,11 @@ const watch = process.argv.includes("--watch");
 const prod = process.argv.includes("--prod");
 // --store: the Chrome Web Store package carries its own App Check debug token,
 // so revoking the judging token later doesn't break installed copies.
-const store = process.argv.includes("--store");
+// --store=edge | --store=whale: the same package for Microsoft Edge Add-ons / Naver Whale Store. LENS_STORE tells
+// the extension which store it came from (the rating ask only links to the Chrome Web Store).
+const storeArg = process.argv.find((a) => a.startsWith("--store"));
+const store = !!storeArg;
+const storeName = storeArg ? (storeArg.split("=")[1] || "chrome") : "";
 
 function loadEnv() {
   const env = {};
@@ -51,7 +55,7 @@ const KEYS = [
 function defines(overrides = {}) {
   const all = { ...env, ...overrides };
   const out = {};
-  for (const key of [...KEYS, "LENS_TARGET"]) out[`process.env.${key}`] = JSON.stringify(all[key] ?? "");
+  for (const key of [...KEYS, "LENS_TARGET", "LENS_STORE"]) out[`process.env.${key}`] = JSON.stringify(all[key] ?? "");
   return out;
 }
 
@@ -79,6 +83,7 @@ for (const f of ["sidepanel.html", "sidepanel.css", "overlay.css"]) cpSync(`src/
 }
 const extDefine = defines({
   LENS_TARGET: "extension",
+  LENS_STORE: storeName,
   ...(store ? { APP_CHECK_DEBUG_TOKEN: env.STORE_APP_CHECK_DEBUG_TOKEN } : {}),
 });
 if (store && !env.STORE_APP_CHECK_DEBUG_TOKEN) throw new Error("STORE_APP_CHECK_DEBUG_TOKEN missing in .env.local");

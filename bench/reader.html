@@ -14,9 +14,17 @@
       main { display: grid; gap: 12px; justify-content: center; padding: 20px 0 80px; }
       main img { width: min(720px, 96vw); height: auto; display: block; background: #fff; }
       .note { text-align: center; color: #888; font-size: 13px; }
+      .welcome { position: sticky; top: 0; z-index: 10; display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 14px 20px; background: #10343d; color: #eef0f3; border-bottom: 1px solid #3fe0ff; font-size: 16px; }
+      .welcome strong { color: #3fe0ff; }
+      .welcome kbd { padding: 1px 6px; border: 1px solid #6b7480; border-radius: 4px; font: inherit; font-size: 14px; }
+      .welcome button { min-height: 36px; padding: 0 12px; border: 1px solid #6b7480; border-radius: 8px; background: none; color: #eef0f3; font: inherit; cursor: pointer; }
     </style>
   </head>
   <body>
+    <div class="welcome" id="welcome" role="region" aria-label="Getting started" hidden>
+      <p style="margin:0"><strong>Mangit is installed.</strong> Click the Mangit icon in the toolbar (or press <kbd>Alt</kbd>+<kbd>T</kbd>) to translate this page. No icon? Open the puzzle-piece menu and pin Mangit.</p>
+      <button type="button" id="welcome-close">Got it</button>
+    </div>
     <header>
       <h1 id="title"></h1>
       <nav aria-label="Chapters">
@@ -33,7 +41,13 @@
         ko_office: { title: "월요일의 팀장님 – 1화", lang: "ko" },
         zh_sect: { title: "青云宗 – 第一章", lang: "zh" },
       };
-      const c = new URLSearchParams(location.search).get("c") ?? "ja_school";
+      const params = new URLSearchParams(location.search);
+      if (params.get("welcome") === "1") {
+        const w = document.getElementById("welcome");
+        w.hidden = false;
+        document.getElementById("welcome-close").addEventListener("click", () => w.remove());
+      }
+      const c = params.get("c") ?? "ja_school";
       const info = chapters[c] ?? chapters.ja_school;
       document.documentElement.lang = info.lang;
       document.title = `${info.title} | Mangit demo reader`;

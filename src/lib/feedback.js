@@ -74,6 +74,9 @@ function injectStyles() {
 let lastRun = null; // { mode, target, bubbles, device, cloud, seconds, chapter, pages }
 let lastSent = 0;
 
+// A short tag for where the form was opened from (for example "uninstalled 0.2.6"), sent in the context.
+let note = "";
+
 /** Remember the latest run so a report can include it. */
 export function noteRun(run) {
   lastRun = run;
@@ -82,6 +85,7 @@ export function noteRun(run) {
 function contextLine() {
   const ua = navigator.userAgentData?.brands?.map((b) => `${b.brand} ${b.version}`).join(", ") || navigator.userAgent;
   const parts = { surface: SURFACE, version: VERSION, browser: ua.slice(0, 160), lang: navigator.language };
+  if (note) parts.note = note;
   if (lastRun) Object.assign(parts, { lastRun });
   return JSON.stringify(parts).slice(0, 800);
 }
@@ -104,9 +108,11 @@ async function send({ kind, message, rating = "none", email = "", withContext = 
 
 /**
  * The feedback form, as a modal dialog.
- * @param opts { kind?: string, rating?: "up"|"down"|"none", storage, title? }
+ * @param opts { kind?: string, rating?: "up"|"down"|"none", storage, title?, intro?, context? }
+ *   context: a short tag sent with the report (where the form was opened from)
  */
-export function openFeedback({ kind = "bug", rating = "none", storage, title } = {}) {
+export function openFeedback({ kind = "bug", rating = "none", storage, title, intro, context = "" } = {}) {
+  note = String(context).slice(0, 80);
   const dlg = document.createElement("dialog");
   injectStyles();
   dlg.className = "lens-feedback";
@@ -128,6 +134,7 @@ export function openFeedback({ kind = "bug", rating = "none", storage, title } =
       </div>
     </form>`;
   dlg.querySelector("h2").textContent = title ?? "Send us feedback";
+  if (intro) dlg.querySelector("h2 + p").textContent = intro;
   const kinds = dlg.querySelector(".lens-fb-kinds");
   for (const k of KINDS) {
     const l = document.createElement("label");
@@ -226,6 +233,44 @@ export async function maybeAskForFeedback({ host, storage }) {
     // Thumbs down: ask what went wrong, with the run details attached.
     bar.remove();
     openFeedback({ kind: "translation", rating: "down", storage, title: "What went wrong?" });
+  });
+  host.prepend(bar);
+  return bar;
+}
+
+const RUNS_KEY = "lens.rating.okRuns";
+const RATE_ASKED_KEY = "lens.rating.askedAt";
+const RATE_AFTER = 5;
+const STORE_REVIEWS = "https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm/reviews";
+
+/**
+ * Extension only: after the reader's 5th translation that worked, ask once for a Chrome Web Store rating.
+ * Asked the same way whatever the reader thinks of Mangit (no rating gating), never as a popup, and never
+ * again after the first time. Skipped on a run that already shows the "How was this translation?" bar.
+ * @param host element to put the bar in
+ */
+export async function maybeAskForRating({ host, storage }) {
+  // Only the Chrome Web Store package links to the Chrome Web Store reviews (Edge / Whale builds don't ask yet).
+  if (SURFACE !== "extension" || process.env.LENS_STORE !== "chrome" || !host) return;
+  const runs = ((await storage.get(RUNS_KEY)) ?? 0) + 1;
+  await storage.set(RUNS_KEY, runs);
+  if (runs < RATE_AFTER || (await storage.get(RATE_ASKED_KEY)) || host.querySelector(".lens-ask")) return;
+  await storage.set(RATE_ASKED_KEY, Date.now());
+  injectStyles();
+  const bar = document.createElement("div");
+  bar.className = "lens-ask";
+  bar.setAttribute("role", "region");
+  bar.setAttribute("aria-label", "Rate Mangit");
+  bar.innerHTML = `
+    <p><strong>You've translated ${runs} pages with Mangit.</strong> A rating on the Chrome Web Store helps other readers find it.</p>
+    <div class="lens-ask-actions">
+      <button type="button" data-r="rate">Rate Mangit</button>
+      <button type="button" data-r="close" class="lens-ask-close" aria-label="Not now">Not now</button>
+    </div>`;
+  bar.addEventListener("click", (e) => {
+    const r = e.target.closest("button")?.dataset.r;
+    if (r === "rate") window.open(`${STORE_REVIEWS}?utm_source=extension&utm_medium=rating_ask`, "_blank", "noopener");
+    if (r) bar.remove();
   });
   host.prepend(bar);
   return bar;

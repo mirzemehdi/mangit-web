@@ -18,7 +18,7 @@ const ctx = await chromium.launchPersistentContext(PROFILE, {
 });
 let worker;
 for (let i = 0; i < 40 && !worker; i++) {
-  for (const w of ctx.serviceWorkers()) if ((await w.evaluate(() => chrome.runtime.getManifest().name).catch(() => ""))?.startsWith("Mangit")) worker = w;
+  for (const w of ctx.serviceWorkers()) if ((await w.evaluate(() => chrome.runtime.getManifest().short_name).catch(() => "")) === "Mangit") worker = w;
   if (!worker) await new Promise((r) => setTimeout(r, 500));
 }
 const id = new URL(worker.url()).host;

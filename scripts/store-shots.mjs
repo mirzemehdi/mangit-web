@@ -30,8 +30,8 @@ const context = await chromium.launchPersistentContext(PROFILE, {
 async function ourWorker() {
   for (let i = 0; i < 40; i++) {
     for (const w of context.serviceWorkers()) {
-      const name = await w.evaluate(() => chrome.runtime.getManifest?.().name).catch(() => null);
-      if (name?.startsWith("Mangit")) return w;
+      const name = await w.evaluate(() => chrome.runtime.getManifest?.().short_name).catch(() => null);
+      if (name === "Mangit") return w;
     }
     await new Promise((r) => setTimeout(r, 500));
   }

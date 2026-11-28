@@ -21,6 +21,20 @@ const $ = (id) => document.getElementById(id);
 for (const b of document.querySelectorAll("[data-feedback]")) {
   b.addEventListener("click", () => openFeedback({ storage }));
 }
+// Chrome opens ?feedback=uninstall after someone removes the extension (setUninstallURL in background.js).
+{
+  const q = new URLSearchParams(location.search);
+  if (process.env.LENS_TARGET !== "extension" && q.get("feedback") === "uninstall") {
+    const v = (q.get("v") ?? "").replace(/[^\d.]/g, "").slice(0, 12);
+    openFeedback({
+      kind: "other",
+      storage,
+      title: "Sorry to see you go",
+      intro: "What made you remove Mangit for Chrome? One line is enough, and we read every message.",
+      context: `uninstalled extension ${v}`,
+    });
+  }
+}
 const ui = {
   page: $("page"),
   layer: $("layer"),

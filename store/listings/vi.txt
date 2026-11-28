@@ -1,0 +1,37 @@
+Đọc manga, manhwa và manhua bản raw bằng tiếng Việt (hoặc 13 ngôn ngữ khác) ngay trên trang bạn đang đọc. Mở bảng bên cạnh, nhấn Dịch, và chỉ khoảng hai giây sau bản dịch đã được chèn vào từng bong bóng thoại. Sau đó cứ cuộn tiếp: bong bóng mới sẽ tự được dịch.
+
+MIỄN PHÍ, KHÔNG CẦN TÀI KHOẢN, KHÔNG CẦN API KEY
+Cài đặt rồi nhấn Dịch. Không phải đăng ký, không phải dán gì cả.
+
+NHANH
+Mọi bong bóng được đọc cùng lúc, nên một trang đầy đủ thường chỉ mất 2 đến 4 giây ở chế độ Cloud.
+
+TỰ DỊCH KHI CUỘN
+Sau lần nhấn Dịch đầu tiên, bong bóng mới xuất hiện trên màn hình và các trang tiếp theo của cùng trang web sẽ tự được dịch. Bong bóng đã dịch được ghi nhớ, nên cuộn ngược lại hiện ra ngay.
+
+RIÊNG TƯ KHI BẠN MUỐN
+Chọn nơi AI chạy:
+• Trên máy: Gemini Nano, AI tích hợp trong Chrome, đọc mọi bong bóng ngay trên máy tính của bạn. Không gì rời khỏi máy.
+• Kết hợp: Gemini Nano đọc trước, chỉ những bong bóng khó (như tiếng Nhật viết dọc) mới gửi lên cloud.
+• Cloud: Gemini trên cloud đọc tất cả cùng lúc. Nhanh nhất và chạy trên mọi Chrome.
+Nếu không dùng được Gemini Nano, Mangit sẽ hỏi trước khi gửi bất cứ thứ gì lên cloud. Không bao giờ tự đổi mà không báo.
+
+Mangit chỉ xem trang sau khi bạn nhấn vào biểu tượng hoặc Alt+T, và chỉ xin quyền với trang bạn đang đọc, không bao giờ chạy ngầm.
+
+LÀM RA ĐỂ ĐỌC
+• Trang tiếng Nhật, Hàn, Trung, chữ dọc và chữ ngang
+• Chữ được căn theo hình dạng từng bong bóng
+• Rê chuột lên bong bóng để xem chữ gốc và mô hình đã dịch
+• Tên nhân vật: đặt cách viết một lần, mọi trang đều dùng; có thể chia sẻ với người đọc khác của bộ truyện
+• Hiện bản gốc / xoá chỉ với một cú nhấp, phím tắt Alt+T
+
+CẢ CHƯƠNG CŨNG ĐƯỢC
+Mở tệp PDF, CBZ, CBR hoặc EPUB (hoặc một ảnh), dịch một trang hoặc cả chương, rồi tải bản dịch về dạng PNG, CBZ hoặc PDF. Tệp được đọc trong trình duyệt và không bao giờ bị tải lên.
+
+MÃ NGUỒN MỞ
+Mã nguồn công khai tại github.com/mirzemehdi/mangit-web. Xây dựng bằng suy luận kết hợp của Firebase AI Logic.
+
+CÓ CẢ TRÊN ĐIỆN THOẠI
+Ứng dụng Mangit miễn phí cho iPhone và Android vẽ lại cả trang với hình đã được làm sạch: mangit.app
+
+Có câu hỏi hoặc lỗi? Dùng "Send us feedback" trong bảng bên cạnh. Chúng tôi đọc mọi tin nhắn.

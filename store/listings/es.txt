@@ -1,0 +1,37 @@
+Lee manga, manhwa y manhua en crudo traducidos al español (o a otros 13 idiomas) en la misma página que estás leyendo. Abre el panel lateral, pulsa Traducir y en unos dos segundos la traducción aparece rotulada dentro de cada bocadillo. Después solo sigue bajando: los bocadillos nuevos se traducen solos.
+
+GRATIS, SIN CUENTA, SIN CLAVE DE API
+Instala y pulsa Traducir. Nada que registrar ni que pegar.
+
+RÁPIDO
+Todos los bocadillos se leen a la vez, así que una página completa suele tardar de 2 a 4 segundos en modo Nube.
+
+TRADUCCIÓN AUTOMÁTICA AL DESPLAZARTE
+Después del primer Traducir, los bocadillos nuevos que entran en pantalla y las páginas siguientes del mismo sitio se traducen solos. Los ya traducidos se recuerdan, así que volver atrás es instantáneo.
+
+PRIVADO CUANDO LO QUIERAS
+Elige dónde se ejecuta la IA:
+• En el dispositivo: Gemini Nano, la IA integrada en Chrome, lee cada bocadillo en tu ordenador. Nada sale de él.
+• Híbrido: primero Gemini Nano, y solo los bocadillos difíciles (como el japonés vertical) van a la nube.
+• Nube: Gemini en la nube lo lee todo a la vez. Es lo más rápido y funciona en cualquier Chrome.
+Si Gemini Nano no está disponible, Mangit pregunta antes de enviar nada a la nube. Nunca cambia sin avisar.
+
+Mangit solo ve una página después de que hagas clic en su icono o pulses Alt+T, y solo pide acceso al sitio que estás leyendo, nunca en segundo plano.
+
+HECHO PARA LEER
+• Páginas en japonés, coreano y chino, con texto vertical y horizontal
+• Rotulado ajustado a la forma de cada bocadillo
+• Pasa el ratón por un bocadillo para ver el texto original y qué modelo lo tradujo
+• Nombres de personajes: añade una grafía una vez y todas las páginas la usan; opcionalmente compartida con otros lectores de la serie
+• Ver original / borrar con un clic, atajo Alt+T
+
+CAPÍTULOS COMPLETOS TAMBIÉN
+Abre un archivo PDF, CBZ, CBR o EPUB (o una sola imagen), traduce una página o el capítulo entero y descárgalo traducido en PNG, CBZ o PDF. Los archivos se leen en tu navegador y nunca se suben.
+
+CÓDIGO ABIERTO
+El código es público en github.com/mirzemehdi/mangit-web. Hecho con la inferencia híbrida de Firebase AI Logic.
+
+TAMBIÉN EN TU MÓVIL
+La app gratuita Mangit para iPhone y Android redibuja páginas enteras con el arte limpio: mangit.app
+
+¿Preguntas o errores? Usa «Send us feedback» en el panel lateral. Leemos todos los mensajes.

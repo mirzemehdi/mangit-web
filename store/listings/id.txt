@@ -1,0 +1,37 @@
+Baca manga, manhwa, dan manhua raw dalam bahasa Indonesia (atau 13 bahasa lain) langsung di halaman yang sedang kamu baca. Buka panel samping, tekan Terjemahkan, dan dalam sekitar dua detik terjemahannya muncul di setiap balon kata. Lalu tinggal gulir: balon baru akan diterjemahkan sendiri.
+
+GRATIS, TANPA AKUN, TANPA API KEY
+Pasang lalu tekan Terjemahkan. Tidak perlu daftar, tidak perlu menempel apa pun.
+
+CEPAT
+Semua balon dibaca bersamaan, jadi satu halaman penuh biasanya hanya 2 sampai 4 detik di mode Cloud.
+
+TERJEMAH OTOMATIS SAAT MENGGULIR
+Setelah Terjemahkan pertama, balon baru yang masuk layar dan halaman berikutnya di situs yang sama diterjemahkan sendiri. Balon yang sudah diterjemahkan diingat, jadi kembali ke atas langsung tampil.
+
+PRIBADI SAAT KAMU MAU
+Pilih di mana AI berjalan:
+• Di perangkat: Gemini Nano, AI bawaan Chrome, membaca setiap balon di komputermu. Tidak ada yang keluar.
+• Hibrida: Gemini Nano dulu, hanya balon yang sulit (seperti teks Jepang vertikal) yang dikirim ke cloud.
+• Cloud: Gemini di cloud membaca semuanya sekaligus. Paling cepat dan bisa di Chrome mana pun.
+Kalau Gemini Nano tidak tersedia, Mangit bertanya dulu sebelum mengirim apa pun ke cloud. Tidak pernah berpindah diam-diam.
+
+Mangit hanya melihat halaman setelah kamu mengeklik ikonnya atau menekan Alt+T, dan hanya meminta akses ke situs yang sedang kamu baca, tidak pernah di latar belakang.
+
+DIBUAT UNTUK MEMBACA
+• Halaman Jepang, Korea, dan Mandarin, teks vertikal maupun horizontal
+• Huruf disesuaikan dengan bentuk tiap balon
+• Arahkan kursor ke balon untuk melihat teks asli dan model yang menerjemahkan
+• Nama karakter: atur ejaannya sekali, semua halaman ikut; bisa dibagikan ke pembaca lain seri yang sama
+• Tampilkan asli / hapus dengan sekali klik, pintasan Alt+T
+
+SATU BAB PENUH JUGA BISA
+Buka file PDF, CBZ, CBR, atau EPUB (atau satu gambar), terjemahkan satu halaman atau seluruh bab, lalu unduh hasilnya sebagai PNG, CBZ, atau PDF. File dibaca di browsermu dan tidak pernah diunggah.
+
+OPEN SOURCE
+Kodenya terbuka di github.com/mirzemehdi/mangit-web. Dibangun dengan inferensi hibrida Firebase AI Logic.
+
+JUGA DI PONSELMU
+Aplikasi gratis Mangit untuk iPhone dan Android menggambar ulang seluruh halaman dengan gambar yang bersih: mangit.app
+
+Ada pertanyaan atau bug? Pakai "Send us feedback" di panel samping. Kami membaca setiap pesan.

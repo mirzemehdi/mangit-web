@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Mangit: Manga Translator for Chrome",
+  "name": "__MSG_extName__",
   "short_name": "Mangit",
-  "version": "0.2.5",
-  "description": "Translate manga, manhwa and manhua on any website. Free, about 2 seconds a page, with on-device AI when Chrome has it.",
+  "version": "0.2.6",
+  "description": "__MSG_extDesc__",
+  "default_locale": "en",
   "minimum_chrome_version": "139",
   "icons": {
     "16": "icons/icon16.png",
@@ -26,13 +27,30 @@
     "type": "module"
   },
   "web_accessible_resources": [
-    { "resources": ["fonts/baloo-2-latin-700-normal.woff2"], "matches": ["<all_urls>"] }
+    {
+      "resources": [
+        "fonts/baloo-2-latin-700-normal.woff2"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
   ],
-  "permissions": ["sidePanel", "activeTab", "scripting", "storage"],
-  "optional_host_permissions": ["<all_urls>"],
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
   "commands": {
     "translate-page": {
-      "suggested_key": { "default": "Alt+T", "mac": "Alt+T" },
+      "suggested_key": {
+        "default": "Alt+T",
+        "mac": "Alt+T"
+      },
       "description": "Translate the visible manga page"
     }
   }
