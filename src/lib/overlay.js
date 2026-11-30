@@ -4,9 +4,42 @@
 
 const MIN_READABLE = 11; // px
 
+// Pinyin in the learner card for Chinese pages (a Reddit request from readers learning Chinese). Generated in the
+// browser with pinyin-pro, loaded only when a Chinese page is shown. A page counts as Chinese when its bubbles hold
+// Chinese characters and no Japanese kana or Korean hangul, so Japanese kanji never get pinyin.
+const HAN = /[\u3400-\u9fff]/;
+const NOT_ZH = /[\u3040-\u30ff\uac00-\ud7af]/;
+let showPinyin = true;
+let pinyinLib = null;
+let pinyinLoading = null;
+export function setShowPinyin(on) {
+  showPinyin = !!on;
+  if (card?.classList.contains("mangit-lens-card-on") && card.__for) showCard(card.__for);
+}
+// The page script of the extension can't split code, so it loads pinyin from the extension's own pinyin.js instead.
+let pinyinLoader = () => import("pinyin-pro").then((m) => m.pinyin);
+export function setPinyinLoader(fn) {
+  pinyinLoader = fn;
+}
+function loadPinyin() {
+  pinyinLoading ??= pinyinLoader().then((fn) => (pinyinLib = fn)).catch(() => null);
+  return pinyinLoading;
+}
+export function pinyinOf(text) {
+  if (!pinyinLib) return "";
+  return pinyinLib(text, { type: "string", nonZh: "consecutive" })
+    .replace(/\s+([，。！？、；：…,.!?;:)\]）」』”’~～—-])/g, "$1")
+    .replace(/([（「『“‘(\[])\s+/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 // Bubbles arrive with boxes as fractions (0..1) of the page element.
 export function renderBubbles(layer, bubbles) {
   layer.replaceChildren();
+  const originals = bubbles.map((b) => b.original ?? "");
+  const chinese = originals.some((t) => HAN.test(t)) && !originals.some((t) => NOT_ZH.test(t));
+  if (chinese && showPinyin) loadPinyin();
   for (const b of bubbles) {
     if (!b.translation) continue;
     const el = document.createElement("div");
@@ -16,6 +49,7 @@ export function renderBubbles(layer, bubbles) {
     el.style.width = `${b.box.w * 100}%`;
     el.style.height = `${b.box.h * 100}%`;
     el.dataset.original = b.original ?? "";
+    if (chinese) el.dataset.zh = "1";
     el.dataset.translation = b.translation;
     el.dataset.path = pathLabel(b);
     const text = document.createElement("span");
@@ -78,9 +112,19 @@ function showCard(el) {
     card.className = "mangit-lens-card";
     card.setAttribute("role", "tooltip");
     card.innerHTML =
-      '<p class="mangit-lens-original" lang="und"></p><p class="mangit-lens-translation"></p><p class="mangit-lens-path"></p>';
+      '<p class="mangit-lens-original" lang="und"></p><p class="mangit-lens-pinyin" lang="zh-Latn-pinyin"></p><p class="mangit-lens-translation"></p><p class="mangit-lens-path"></p>';
   }
+  card.__for = el;
   card.querySelector(".mangit-lens-original").textContent = el.dataset.original;
+  const py = card.querySelector(".mangit-lens-pinyin");
+  const wantPinyin = showPinyin && el.dataset.zh === "1";
+  py.textContent = wantPinyin ? pinyinOf(el.dataset.original) : "";
+  py.hidden = !py.textContent;
+  if (wantPinyin && !pinyinLib) {
+    loadPinyin().then(() => {
+      if (card.__for === el && card.classList.contains("mangit-lens-card-on")) showCard(el);
+    });
+  }
   card.querySelector(".mangit-lens-translation").textContent = el.dataset.translation;
   card.querySelector(".mangit-lens-path").textContent = el.dataset.path;
   card.dataset.source = el.classList.contains("mangit-lens-device") ? "device" : "cloud";

@@ -15,7 +15,8 @@
   "dependencies": {
     "firebase": "^13.4.0",
     "node-unrar-js": "^2.0.2",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "pinyin-pro": "^3.29.5"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

@@ -2,7 +2,7 @@
 // translated bubbles over them. It never reads pixels itself; the side panel
 // works from a screenshot of the tab, so cross-origin images are fine.
 
-import { refitLayer, renderBubbles } from "./lib/overlay.js";
+import { refitLayer, renderBubbles, setPinyinLoader, setShowPinyin } from "./lib/overlay.js";
 
 (() => {
   if (window.__mangitLens) return;
@@ -26,6 +26,13 @@ import { refitLayer, renderBubbles } from "./lib/overlay.js";
   const overlays = new Map(); // id -> { el, target, layer }
   let nextId = 1;
   let showOriginal = false;
+
+  setPinyinLoader(() => import(chrome.runtime.getURL("pinyin.js")).then((m) => m.pinyin));
+  // "Show pinyin for Chinese" from the side panel (on unless the reader turned it off).
+  chrome.storage.local.get("showPinyin").then((s) => setShowPinyin(s.showPinyin !== false)).catch(() => {});
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.showPinyin) setShowPinyin(changes.showPinyin.newValue !== false);
+  });
 
   function visibleImages() {
     const vw = window.innerWidth;

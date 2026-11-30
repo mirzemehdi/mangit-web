@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "Mangit",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "minimum_chrome_version": "139",
@@ -29,7 +29,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "fonts/baloo-2-latin-700-normal.woff2"
+        "fonts/baloo-2-latin-700-normal.woff2",
+        "pinyin.js"
       ],
       "matches": [
         "<all_urls>"

@@ -114,7 +114,9 @@ const builds = [
   },
   // Injected with chrome.scripting as a classic script, possibly more than
   // once per page: an IIFE keeps its top-level names private.
-  { ...common, entryPoints: { content: "src/content.js" }, outdir: "dist", format: "iife", define: extDefine },
+  { ...common, entryPoints: { content: "src/content.js" }, outdir: "dist", format: "iife", define: extDefine, external: ["pinyin-pro"] },
+  // pinyin for the hover card, imported by the content script only on Chinese pages (web_accessible_resources).
+  { ...common, entryPoints: { pinyin: "src/pinyin.js" }, outdir: "dist", format: "esm" },
 ];
 
 // ---- web demo: its own Firebase web app, App Check via reCAPTCHA Enterprise.

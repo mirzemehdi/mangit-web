@@ -99,6 +99,9 @@ async function init() {
   const stored = await chrome.storage.local.get(["autoTranslate", "autoSites"]);
   ui.auto.checked = stored.autoTranslate !== false;
   for (const h of stored.autoSites ?? []) autoSites.add(h);
+  const pinyinBox = $("pinyin");
+  pinyinBox.checked = (await chrome.storage.local.get("showPinyin")).showPinyin !== false;
+  pinyinBox.addEventListener("change", () => chrome.storage.local.set({ showPinyin: pinyinBox.checked }));
   ui.auto.addEventListener("change", () => {
     chrome.storage.local.set({ autoTranslate: ui.auto.checked });
     if (ui.auto.checked) {

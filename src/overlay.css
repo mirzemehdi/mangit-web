@@ -77,6 +77,8 @@
 .mangit-lens-card-on { opacity: 1; transform: none; }
 .mangit-lens-card p { margin: 0; }
 .mangit-lens-original { font-size: 17px; line-height: 1.5; color: #fff; }
+.mangit-lens-pinyin { margin-top: 2px !important; font-size: 14px; line-height: 1.45; color: #9fe8ff; font-style: italic; }
+.mangit-lens-pinyin[hidden] { display: none; }
 .mangit-lens-translation { margin-top: 6px !important; color: #c8d1dc; }
 .mangit-lens-path {
   margin-top: 10px !important;

@@ -7,7 +7,7 @@
 import { loadConfig, refreshConfig } from "./lib/firebase.js";
 import { HybridTranslator, TARGET_LANGUAGES, languageName } from "./lib/translator.js";
 import { newTally, translateCanvas } from "./lib/pipeline.js";
-import { renderBubbles, refitLayer, whenLetteringReady } from "./lib/overlay.js";
+import { renderBubbles, refitLayer, setShowPinyin, whenLetteringReady } from "./lib/overlay.js";
 import { ACCEPT, ChapterError, openChapter } from "./lib/chapter.js";
 import { resolveRoute, storageFor } from "./lib/routeDialog.js";
 import { publicTotals, recordUsage } from "./lib/usage.js";
@@ -108,6 +108,20 @@ document.addEventListener("keydown", (e) => {
 });
 ui.go.addEventListener("click", () => translateCurrent());
 ui.all.addEventListener("click", () => (busy && !stopAll ? (stopAll = true) : translateAll()));
+// "Show pinyin for Chinese" (hover card): on unless the reader turned it off.
+{
+  const box = $("pinyin");
+  if (box) {
+    storage.get("showPinyin").then((v) => {
+      box.checked = v !== false;
+      setShowPinyin(box.checked);
+    });
+    box.addEventListener("change", () => {
+      setShowPinyin(box.checked);
+      storage.set("showPinyin", box.checked);
+    });
+  }
+}
 ui.toggle.addEventListener("click", () => {
   showingOriginal = !showingOriginal;
   ui.layer.hidden = showingOriginal;
