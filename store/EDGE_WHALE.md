@@ -4,6 +4,8 @@
 - **Whale:** item `nbjigllfooamghggkkgeelcnklijfohi`, 0.2.6 **under review**, Public, Productivity, developer Measify Kft
   (Naver account "mea"). Listing: English (default) + Korean descriptions, icon, 3 common screenshots, keywords.
   Store name in Whale/Edge builds is browser-neutral ("Mangit: Manga Translator", from `store/names-other-browsers.json`).
+- **Next Whale update:** 0.2.7 (pinyin for Chinese pages), package `store/mangit-whale-0.2.7.zip`. Upload once 0.2.6
+  is approved (the item can't be edited while in review). Chrome gets the same 0.2.7.
 - **Edge:** dropped by the owner (2026-11-28). Microsoft's trust check blocked the Partner Center enrollment twice
   (error 715-123225). Don't retry unless the owner asks; the edge build still works if it comes back.
 
