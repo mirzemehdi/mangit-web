@@ -22,7 +22,7 @@ const { GoogleAuth } = require("google-auth-library");
 
 initializeApp();
 
-const MONTHLY_LIMIT_USD = 10;
+const MONTHLY_LIMIT_USD = 15;
 const REGION = "us-central1";
 const BUDGET_TOPIC = "lens-budget";
 
