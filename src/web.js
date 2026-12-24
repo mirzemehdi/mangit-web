@@ -9,7 +9,7 @@ import { HybridTranslator, TARGET_LANGUAGES, languageName } from "./lib/translat
 import { newTally, translateCanvas } from "./lib/pipeline.js";
 import { renderBubbles, refitLayer, setShowPinyin, whenLetteringReady } from "./lib/overlay.js";
 import { ACCEPT, ChapterError, openChapter } from "./lib/chapter.js";
-import { resolveRoute, storageFor } from "./lib/routeDialog.js";
+import { limitText, resolveRoute, showLimitDialog, storageFor } from "./lib/routeDialog.js";
 import { publicTotals, recordUsage } from "./lib/usage.js";
 import { maybeAskForFeedback, noteRun, openFeedback } from "./lib/feedback.js";
 
@@ -295,15 +295,17 @@ async function decideRoute() {
   await refreshDevice();
   await refreshConfig(config);
   const target = ui.target.value;
+  const cloudBlocked = translator.cloudBlocked();
   const choice = await resolveRoute({
     route: route(),
     deviceState,
     nanoCanWrite: translator.canRunOnDevice(target),
     languageLabel: languageName(target),
     storage,
+    cloudBlocked,
   });
   if (!choice) {
-    say("Cancelled. Nothing was sent.");
+    say(cloudBlocked ? limitText(cloudBlocked) : "Cancelled. Nothing was sent.");
     return null;
   }
   if (choice.download) {
@@ -321,7 +323,7 @@ async function decideRoute() {
       say("Gemini Nano is still getting ready. Try again in a minute.");
       return null;
     }
-    return route();
+    return choice.route ?? route();
   }
   if (choice.route === "cloud" && route() !== "cloud") say("Translating in the cloud this time, as you chose.");
   return choice.route;
@@ -353,7 +355,7 @@ async function translateCurrent() {
     if (n) maybeAskForFeedback({ host: $("ask"), storage }).catch(() => {});
   } catch (err) {
     console.error(err);
-    say(friendly(err, route()));
+    showFailure(err);
   } finally {
     busy = false;
     ui.go.disabled = false;
@@ -398,7 +400,7 @@ async function translateAll() {
     );
   } catch (err) {
     console.error(err);
-    say(friendly(err, route()));
+    showFailure(err);
   } finally {
     busy = false;
     ui.go.disabled = false;
@@ -515,6 +517,13 @@ function resetStats() {
 
 function say(text) {
   ui.status.textContent = text;
+}
+
+function showFailure(err) {
+  if (err?.name !== "CloudUnavailableError") return say(friendly(err, route()));
+  // The limit was reached part-way, or Chrome's AI needed the cloud for this page.
+  say(limitText(err.kind));
+  showLimitDialog({ kind: err.kind, storage, offerNano: false });
 }
 
 function friendly(err, chosen) {

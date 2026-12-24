@@ -1,5 +1,5 @@
 import { loadConfig, refreshConfig } from "./lib/firebase.js";
-import { resolveRoute, storageFor } from "./lib/routeDialog.js";
+import { limitText, resolveRoute, showLimitDialog, storageFor } from "./lib/routeDialog.js";
 import { recordUsage } from "./lib/usage.js";
 import { maybeAskForFeedback, maybeAskForRating, noteRun, openFeedback } from "./lib/feedback.js";
 
@@ -263,19 +263,26 @@ function setDeviceState(state, label) {
 
 // Never switch to the cloud behind the reader's back: if Gemini Nano can't run
 // for the chosen mode, ask first (routeDialog.js). Returns the route or null.
-async function decideRoute() {
+async function decideRoute(auto) {
   await refreshDeviceState();
   await refreshConfig(config);
   const target = ui.target.value;
+  const cloudBlocked = translator.cloudBlocked();
+  // Scrolling must not open the limit popup again and again; a click does.
+  if (auto && cloudBlocked && (route() === "cloud" || deviceState !== "available" || !translator.canRunOnDevice(target))) {
+    say(limitText(cloudBlocked));
+    return null;
+  }
   const choice = await resolveRoute({
     route: route(),
     deviceState,
     nanoCanWrite: translator.canRunOnDevice(target),
     languageLabel: languageName(target),
     storage,
+    cloudBlocked,
   });
   if (!choice) {
-    say("Cancelled. Nothing was sent.");
+    say(cloudBlocked ? limitText(cloudBlocked) : "Cancelled. Nothing was sent.");
     return null;
   }
   if (choice.download) {
@@ -290,7 +297,7 @@ async function decideRoute() {
       say("Gemini Nano is still getting ready. Try again in a minute.");
       return null;
     }
-    return route();
+    return choice.route ?? route();
   }
   if (choice.route === "cloud" && route() !== "cloud") say("Translating in the cloud this time, as you chose.");
   return choice.route;
@@ -335,7 +342,7 @@ async function translateVisible({ auto = false } = {}) {
   if (!auto) resetStats();
 
   try {
-    const chosen = await decideRoute();
+    const chosen = await decideRoute(auto);
     if (!chosen) return;
     const tab = await activeTab();
     // Without page access Chrome hides the tab's URL, so only reject pages we
@@ -419,6 +426,11 @@ async function translateVisible({ auto = false } = {}) {
       const tab = await activeTab().catch(() => null);
       showAccess("needed", originByTab.get(tab?.id) ?? "");
       say(originByTab.get(tab?.id) ? "Mangit needs your OK to read this page." : "Click the Mangit icon in the toolbar to translate.");
+      return;
+    }
+    if (err?.name === "CloudUnavailableError") {
+      say(limitText(err.kind));
+      if (!auto) showLimitDialog({ kind: err.kind, storage, offerNano: false });
       return;
     }
     console.error(err);

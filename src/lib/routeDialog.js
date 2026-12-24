@@ -6,8 +6,15 @@
 // resolveRoute(...) -> { route: "device" | "auto" | "cloud", download: bool } or null (cancelled)
 
 const SKIP_KEY = "lens.cloudWithoutAsking";
+const NANO_HELP =
+  'To turn it on: open <code>chrome://flags/#prompt-api-for-gemini-nano-multimodal-input</code>, set it to Enabled and relaunch Chrome.';
 
-export async function resolveRoute({ route, deviceState, nanoCanWrite, languageLabel, storage }) {
+// cloudBlocked: "paused" (monthly budget used up), "limit" (this browser's daily cap) or null.
+export async function resolveRoute({ route, deviceState, nanoCanWrite, languageLabel, storage, cloudBlocked = null }) {
+  if (cloudBlocked) {
+    if (route !== "cloud" && deviceState === "available" && nanoCanWrite) return { route, download: false };
+    return showLimitDialog({ kind: cloudBlocked, deviceState, nanoCanWrite, storage });
+  }
   if (route === "cloud") return { route, download: false };
   const ready = deviceState === "available";
   if (ready && nanoCanWrite) return { route, download: false };
@@ -46,14 +53,63 @@ export async function resolveRoute({ route, deviceState, nanoCanWrite, languageL
   return ask({
     title: "Gemini Nano isn't available in this browser",
     body: `${hybrid ? "Hybrid" : "On-device"} mode needs Gemini Nano, which runs in Chrome 139 or newer on a desktop computer. Nothing has been sent. You can translate this page in the cloud instead.`,
-    help: 'To turn it on: open <code>chrome://flags/#prompt-api-for-gemini-nano-multimodal-input</code>, set it to Enabled and relaunch Chrome.',
+    help: NANO_HELP,
     actions: [{ id: "cloud", label: "Translate in the cloud", primary: true }],
     allowSkip: true,
     storage,
   });
 }
 
-function ask({ title, body, help, actions, allowSkip, storage }) {
+// When the cloud opens again: the monthly budget resets on the 1st, the daily cap tomorrow.
+function limitReset(kind) {
+  if (kind !== "paused") return "tomorrow";
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString("en", {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export const limitText = (kind) =>
+  kind === "paused"
+    ? `We reached this month's limit. Translation is back on ${limitReset(kind)}.`
+    : "You reached today's limit. Translation is back tomorrow.";
+
+// The cloud limit is used up: offer the phone app, Chrome's own AI, or waiting.
+// offerNano: false when Chrome's AI was already tried on this page.
+export function showLimitDialog({ kind, deviceState, nanoCanWrite, storage, offerNano = true }) {
+  const from = process.env.LENS_TARGET === "extension" ? "extension_limit" : "web_limit";
+  const actions = [];
+  let help = "";
+  if (offerNano) {
+    if (!nanoCanWrite) help = "Chrome's own AI is free, but it only writes English, Spanish or Japanese. Pick one of those to use it.";
+    else if (deviceState === "available")
+      actions.push({ id: "device", label: "Use Chrome for free", primary: true, result: { route: "device", download: false } });
+    else if (deviceState === "downloadable" || deviceState === "downloading") {
+      help = "Chrome can also translate for free on this computer after one download. It takes a few minutes.";
+      actions.push({ id: "device", label: "Use Chrome for free", primary: true, result: { route: "device", download: true } });
+    } else {
+      help = "On some computers, Chrome can also translate for free with its own AI.";
+      if (/Chrome\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent)) help += ` ${NANO_HELP}`;
+    }
+  }
+  return ask({
+    title: kind === "paused" ? "We reached this month's limit" : "You reached today's limit",
+    body: `Translation here is back ${kind === "paused" ? "on " : ""}${limitReset(kind)}. To keep reading now, get the Mangit app on your phone.`,
+    extra: `<div class="lens-dialog-stores">
+        <a target="_blank" rel="noopener" href="https://apps.apple.com/app/mangit/id6756326988?pt=126724485&amp;ct=${from}&amp;mt=8"><img src="icons/store-apple.svg" alt="Download Mangit on the App Store" /></a>
+        <a target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.measify.mangit&amp;referrer=utm_source%3D${from}%26utm_medium%3Dweb%26utm_campaign%3Dmangit_web"><img src="icons/store-google.png" alt="Get Mangit on Google Play" /></a>
+      </div>`,
+    help,
+    actions,
+    cancelLabel: "I'll wait",
+    allowSkip: false,
+    storage,
+  });
+}
+
+function ask({ title, body, extra = "", help, actions, cancelLabel = "Cancel", allowSkip, storage }) {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
     dlg.className = "lens-dialog";
@@ -61,26 +117,28 @@ function ask({ title, body, help, actions, allowSkip, storage }) {
     dlg.innerHTML = `
       <h2 id="lens-dialog-title"></h2>
       <p class="lens-dialog-body"></p>
+      ${extra}
       ${help ? `<p class="lens-dialog-help">${help}</p>` : ""}
       ${allowSkip ? '<label class="lens-dialog-skip"><input type="checkbox" /> Use the cloud without asking next time</label>' : ""}
       <div class="lens-dialog-actions"></div>`;
     dlg.querySelector("h2").textContent = title;
     dlg.querySelector(".lens-dialog-body").textContent = body;
     const row = dlg.querySelector(".lens-dialog-actions");
-    const finish = async (id) => {
+    const finish = async (id, result) => {
       if (id === "cloud" && dlg.querySelector(".lens-dialog-skip input")?.checked) await storage.set(SKIP_KEY, true);
       dlg.close();
       dlg.remove();
-      if (id === "cancel") resolve(null);
+      if (result) resolve(result);
+      else if (id === "cancel") resolve(null);
       else if (id === "download") resolve({ route: null, download: true });
       else resolve({ route: "cloud", download: false });
     };
-    for (const a of [...actions, { id: "cancel", label: "Cancel" }]) {
+    for (const a of [...actions, { id: "cancel", label: cancelLabel }]) {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = a.label;
       b.className = a.primary ? "lens-dialog-primary" : "lens-dialog-secondary";
-      b.addEventListener("click", () => finish(a.id));
+      b.addEventListener("click", () => finish(a.id, a.result));
       row.appendChild(b);
     }
     dlg.addEventListener("cancel", (e) => {

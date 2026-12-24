@@ -250,6 +250,16 @@ export class HybridTranslator {
     }
   }
 
+  // Why the cloud can't be used right now ("paused" or "limit"), or null.
+  cloudBlocked() {
+    try {
+      this.checkCloud();
+      return null;
+    } catch (err) {
+      return err.kind;
+    }
+  }
+
   checkCloud() {
     if (!Number(this.config.cloud_enabled)) throw new CloudUnavailableError("paused");
     if (cloudCallsToday() >= Number(this.config.daily_cloud_requests_per_browser))
