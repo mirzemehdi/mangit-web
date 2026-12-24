@@ -52,15 +52,22 @@ export function renderBubbles(layer, bubbles) {
     if (chinese) el.dataset.zh = "1";
     el.dataset.translation = b.translation;
     el.dataset.path = pathLabel(b);
+    if (b.bg) Object.assign(el.style, { background: b.bg, color: b.fg });
     const text = document.createElement("span");
     text.textContent = b.translation;
     const mark = document.createElement("i");
     mark.className = "mangit-lens-mark";
     mark.setAttribute("aria-hidden", "true");
-    el.append(text, mark);
+    el.append(text);
+    if (b.source !== "mangit") el.append(mark);
     el.addEventListener("mouseenter", () => showCard(el));
     el.addEventListener("mouseleave", hideCard);
     layer.appendChild(el);
+    // The page image already carries the translation: only the hover card is needed.
+    if (b.hoverOnly) {
+      el.classList.add("mangit-lens-hover");
+      continue;
+    }
     if (el.clientHeight > el.clientWidth * 1.6) el.classList.add("mangit-lens-narrow");
     fitText(el, text);
     // Too small to read: grow the box around its centre, like a letterer
@@ -93,10 +100,11 @@ export function whenLetteringReady(callback) {
 }
 
 export function refitLayer(layer) {
-  for (const box of layer.children) fitText(box, box.querySelector("span"));
+  for (const box of layer.querySelectorAll(".mangit-lens-bubble:not(.mangit-lens-hover)")) fitText(box, box.querySelector("span"));
 }
 
 function pathLabel(b) {
+  if (b.source === "mangit") return "";
   const ms = b.ms ? ` · ${b.ms < 1000 ? `${b.ms} ms` : `${(b.ms / 1000).toFixed(1)} s`}` : "";
   if (b.escalated) return `Cloud second opinion (Nano was unsure)${ms}`;
   if (b.hard) return `Cloud · vertical text, sent straight to Gemini${ms}`;
@@ -127,6 +135,7 @@ function showCard(el) {
   }
   card.querySelector(".mangit-lens-translation").textContent = el.dataset.translation;
   card.querySelector(".mangit-lens-path").textContent = el.dataset.path;
+  card.querySelector(".mangit-lens-path").hidden = !el.dataset.path;
   card.dataset.source = el.classList.contains("mangit-lens-device") ? "device" : "cloud";
   if (!card.isConnected) document.body.appendChild(card);
   const r = el.getBoundingClientRect();

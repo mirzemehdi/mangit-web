@@ -206,3 +206,21 @@ h3 { margin: 0 0 var(--s1); font-size: 18.5px; font-weight: 600; }
 
 .pinyin-check { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; font-size: 14px; color: var(--text-2, #c9ced6); cursor: pointer; }
 .pinyin-check input { width: 16px; height: 16px; margin: 0; }
+
+/* Page balance, the two ways, and the stage while a page is being made (site.js) */
+.balance { margin: 0; color: var(--text); font-size: 17px; }
+.balance b { font: 700 28px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.balance small { display: block; margin-top: 2px; color: var(--text-2); font-size: 14px; }
+.balance[hidden], .notice[hidden], .quiet[hidden] { display: none; }
+.notice { display: grid; gap: var(--s3); padding-bottom: var(--s4); border-bottom: 1px solid var(--hair); }
+.notice p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--prose); }
+.routes i { font-style: normal; }
+.routes input:disabled { cursor: not-allowed; }
+.actions { display: grid; gap: var(--s3); }
+.actions .status { margin: 0; }
+.quiet.accent { border-color: var(--accent); color: var(--accent); }
+.ways { display: grid; grid-template-columns: 3fr 2fr; gap: var(--s6) var(--s7); }
+.ways p { margin: 0; max-width: 36em; color: var(--prose); }
+.stage.working::after { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat; animation: working 1.4s linear infinite; }
+@keyframes working { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@media (max-width: 700px) { .ways { grid-template-columns: 1fr; } }

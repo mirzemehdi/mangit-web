@@ -7,8 +7,7 @@
 // other), an optional email for a reply, and, if the reader leaves the box
 // ticked, a short summary of the last run (mode, language, bubble counts,
 // timings, browser). Never page images, page text or page addresses.
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db, ensureSignedIn } from "./session.js";
+import { saveFeedback } from "feedback-store"; // build.mjs: feedbackFirestore.js, or feedbackMangit.js for mangit.app
 
 const SURFACE = process.env.LENS_TARGET === "extension" ? "extension" : "web";
 const VERSION = globalThis.chrome?.runtime?.getManifest?.().version ?? "web";
@@ -92,16 +91,13 @@ function contextLine() {
 
 async function send({ kind, message, rating = "none", email = "", withContext = true }) {
   if (Date.now() - lastSent < 20_000) throw new Error("Please wait a few seconds before sending again.");
-  const user = await ensureSignedIn();
-  await addDoc(collection(db, "feedback"), {
+  await saveFeedback({
     kind,
     message: message.slice(0, 2000),
     rating,
     email: email.slice(0, 200),
     surface: SURFACE,
     context: withContext ? contextLine() : "",
-    uid: user.uid,
-    createdAt: serverTimestamp(),
   });
   lastSent = Date.now();
 }

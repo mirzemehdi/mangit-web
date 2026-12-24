@@ -51,6 +51,11 @@ const KEYS = [
   "APP_CHECK_DEBUG_TOKEN",
   "RECAPTCHA_SITE_KEY",
   "AI_BACKEND",
+  "MANGIT_FIREBASE_API_KEY",
+  "MANGIT_FIREBASE_PROJECT_ID",
+  "MANGIT_FIREBASE_APP_ID",
+  "MANGIT_RECAPTCHA_SITE_KEY",
+  "MANGIT_API_BASE",
 ];
 function defines(overrides = {}) {
   const all = { ...env, ...overrides };
@@ -61,7 +66,7 @@ function defines(overrides = {}) {
 
 const common = {
   bundle: true,
-  alias: { fs: "./src/shims/empty.js", path: "./src/shims/empty.js" },
+  alias: { fs: "./src/shims/empty.js", path: "./src/shims/empty.js", "feedback-store": "./src/lib/feedbackFirestore.js" },
   target: "chrome139",
   minify: !watch,
   sourcemap: watch ? "inline" : false,
@@ -119,7 +124,8 @@ const builds = [
   { ...common, entryPoints: { pinyin: "src/pinyin.js" }, outdir: "dist", format: "esm" },
 ];
 
-// ---- web demo: its own Firebase web app, App Check via reCAPTCHA Enterprise.
+// ---- mangit.app/translate: Mangit's own server and Firebase project, App Check via reCAPTCHA Enterprise.
+if (prod && !env.MANGIT_RECAPTCHA_SITE_KEY) throw new Error("MANGIT_RECAPTCHA_SITE_KEY missing in .env.local: the website could not open an account");
 rmSync("web-dist", { recursive: true, force: true });
 cpSync("web", "web-dist", { recursive: true });
 // Hosted under a sub-path (mangit.app/translate/): relative URLs need a base.
@@ -149,19 +155,13 @@ cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "web-dist/pdf.worker.
 cpSync("node_modules/node-unrar-js/esm/js/unrar.wasm", "web-dist/unrar.wasm");
 builds.push({
   ...common,
-  entryPoints: { app: "src/web.js" },
+  entryPoints: { app: "src/site.js" },
   outdir: "web-dist",
   format: "esm",
   splitting: true, // PDF/RAR/EPUB/export code loads only when used
   chunkNames: "chunks/[name]-[hash]",
-  alias: { ...common.alias, "firebase/auth/web-extension": "firebase/auth" },
-  define: defines({
-    LENS_TARGET: "web",
-    FIREBASE_APP_ID: env.WEB_FIREBASE_APP_ID || env.FIREBASE_APP_ID,
-    // The public site never carries the debug token; it attests with reCAPTCHA.
-    APP_CHECK_DEBUG_TOKEN: prod ? "" : env.APP_CHECK_DEBUG_TOKEN,
-    RECAPTCHA_SITE_KEY: env.WEB_RECAPTCHA_SITE_KEY || env.RECAPTCHA_SITE_KEY,
-  }),
+  alias: { ...common.alias, "feedback-store": "./src/lib/feedbackMangit.js" },
+  define: defines({ LENS_TARGET: "web", ...(prod ? { MANGIT_API_BASE: "" } : { MANGIT_RECAPTCHA_SITE_KEY: "", MANGIT_API_BASE: process.env.MANGIT_API_BASE }) }),
 });
 
 // ---- benchmark

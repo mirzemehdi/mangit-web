@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!--BASE-->
     <title>Privacy: Mangit Web and Mangit for Chrome</title>
-    <meta name="description" content="What Mangit Web and the Mangit for Chrome extension process, what is sent to the cloud, what is stored, and what is never collected." />
+    <meta name="description" content="What Mangit Web and Mangit for Chrome send, what they store, and how to keep every page on your own computer." />
     <link rel="canonical" href="https://mangit.app/translate/privacy" />
     <link rel="icon" href="icons/icon32.png" />
     <link rel="stylesheet" href="app.css" />
     <style>
-      .legal { max-width: 46em; padding-top: var(--s7); padding-bottom: var(--s8); }
+      .legal { max-width: 38em; padding-top: var(--s7); padding-bottom: var(--s8); }
       .legal h1 { font-size: clamp(28px, 3vw, 38px); }
       .legal h2 { margin-top: var(--s7); font-size: 24px; }
+      .legal h3 { margin-top: var(--s5); font-size: 18px; }
       .legal p, .legal li { color: var(--prose); }
       .legal ul { padding-left: 1.2em; display: grid; gap: var(--s2); }
       .legal .updated { color: var(--text-2); font-size: 15px; }
@@ -33,35 +34,51 @@
     </header>
     <main class="wrap legal">
       <h1>Privacy: Mangit Web and Mangit for Chrome</h1>
-      <p class="updated">Updated November 25, 2026. Applies to the web translator at mangit.app/translate and the "Mangit: Manga Translator for Chrome" extension. The Mangit mobile app has <a href="https://mangit.app/privacy-policy">its own privacy policy</a>.</p>
+      <p class="updated">Updated December 24, 2026. The first part is about the web translator at mangit.app/translate. The second part is about the "Mangit: Manga Translator for Chrome" extension, which works in a different way. The Mangit mobile app has <a href="https://mangit.app/privacy-policy">its own privacy policy</a>.</p>
 
       <h2>In short</h2>
       <ul>
-        <li>We never collect your name, email, browsing history, the addresses of pages you read, or the text you translate.</li>
-        <li>In On-device mode, everything happens on your computer and nothing is sent anywhere.</li>
-        <li>In Hybrid and Cloud mode, only small images of individual speech bubbles are sent to Google's Gemini to be read and translated.</li>
-        <li>We count anonymous totals (how many pages, in which mode) to understand how the tool is used, and keep feedback you choose to send us.</li>
-        <li>We don't sell data, show ads, or share data with anyone except the Google services listed below.</li>
+        <li>On-device translation keeps the page on your computer. Nothing about it is sent anywhere.</li>
+        <li>Mangit translation on the website sends the page you translate to our server. We don't keep the page or its text.</li>
+        <li>The extension never sends whole pages. In its Hybrid and Cloud modes it sends small pictures of speech bubbles to Google's Gemini.</li>
+        <li>You don't need an account. We don't ask for your name, and we don't collect your browsing history.</li>
+        <li>We don't sell data and we don't show ads.</li>
       </ul>
 
-      <h2>What happens on your computer</h2>
-      <p>When you press Translate, the extension takes a screenshot of the visible tab to find the manga page and its speech bubbles. Files you open (images, PDF, CBZ, CBR, EPUB) are read in your browser. This analysis runs locally; screenshots and files are not uploaded or stored by us. In On-device mode, Gemini Nano, the AI model built into Chrome, reads and translates each bubble on your computer.</p>
-
-      <h2>What is sent to the cloud</h2>
-      <p>In Hybrid mode, bubbles that the on-device model finds hard (for example vertical Japanese text) are sent to Gemini in the cloud. In Cloud mode, every bubble is. What is sent is a small cropped image of one speech bubble at a time, together with the target language and any character names you added. It goes through Firebase AI Logic to Google's Gemini models and is used only to return the translation. We do not store these images or their text. Google processes them under the <a href="https://firebase.google.com/terms/data-processing-terms">Firebase data processing terms</a>. If Gemini Nano is not available, the extension and website ask before sending anything to the cloud.</p>
-
-      <h2>What is stored</h2>
+      <h2>The web translator</h2>
+      <h3>Opening a file</h3>
+      <p>Images, PDF, CBZ, CBR and EPUB files are opened in your browser. Pages you only open or look at are not sent.</p>
+      <h3>Translating with Mangit</h3>
+      <p>When you translate with Mangit, each page you translate is sent to our server with the language you picked. If you translate a whole chapter, all its pages are sent, one after another. Our server finds the text, and AI companies we use read and translate it for us. They get the text on the page and, when it is hard to read, a picture of the page or of parts of it. The finished page is then sent back to you. We don't keep the page, the finished page or the text.</p>
+      <h3>Translating on your device</h3>
+      <p>With On-device, the AI built into Chrome reads and translates the page on your computer. The page is not sent. If some bubbles could not be read, we show a button that sends that page to Mangit. It is sent only if you press the button.</p>
+      <h3>What we store</h3>
       <ul>
-        <li><b>Settings on your device:</b> your chosen mode and language, and character names you add, are kept in your browser's storage.</li>
-        <li><b>Shared character names (optional):</b> if "Share names with other readers of this series" is on, the names you add are saved in our database under the series name, so other readers of that series get the same spelling. They are not linked to you. You can turn sharing off at any time.</li>
-        <li><b>Anonymous usage counts:</b> after each translation we record the mode, the number of pages and bubbles, how many were read on-device or in the cloud, and how long it took, with a random anonymous ID so we can count distinct browsers. No images, text, page addresses or titles. These records are combined into daily totals within about 15 minutes and then deleted.</li>
-        <li><b>Feedback you send:</b> if you use the Feedback button or answer "How was this translation?", we store your message, the kind of feedback, your rating, and your email only if you type it in. Unless you untick the box, we also attach the details of your last translation: mode, language, bubble counts, timings and browser version. Never page images, page text or page addresses. We use it only to fix problems and improve Mangit, and you can ask us to delete it.</li>
-        <li><b>Anonymous ID:</b> a random Firebase sign-in ID for your browser, with no account, name or email, used for the counts above and to protect our services from abuse.</li>
-        <li><b>Abuse protection:</b> Firebase App Check and Google reCAPTCHA (on the website) verify that requests come from our app, not from automated scripts.</li>
+        <li><b>On your device:</b> the way of translating and the language you picked, and a pass that lets the site know how many pages you have left.</li>
+        <li><b>Your page count:</b> a random number for your browser, how many pages you have left and when you get new ones. It has no name, email or account.</li>
+        <li><b>A short record of each page you translate:</b> a code made from the page, so the same page is not counted twice in one day. The page can't be made again from this code. The record is marked for deletion after two days.</li>
+        <li><b>Protection from abuse:</b> we count how many new visitors come from one internet address in a day. We store a code made from the address, not the address. Like most websites, our server also keeps short technical logs, which can include your internet address.</li>
+        <li><b>Feedback you send:</b> your message, and your email only if you type it in. Unless you untick the box, we also add details about your last translation, such as the language, the number of bubbles and the browser version. We never add the page, its text or its address.</li>
+      </ul>
+
+      <h2>The Chrome extension</h2>
+      <h3>What happens on your computer</h3>
+      <p>When you press Translate, the extension takes a picture of the visible tab to find the manga page and its speech bubbles. Files you open are read in your browser. This happens on your computer. In On-device mode, Gemini Nano, the AI built into Chrome, reads and translates each bubble there too, and nothing is sent.</p>
+      <h3>What is sent</h3>
+      <p>In Hybrid mode, bubbles that are hard to read, such as vertical Japanese, are sent to Google's Gemini. In Cloud mode, every bubble is. What is sent is a small picture of a speech bubble, the language you picked and any character names you added. We don't store these pictures or their text. Google handles them under the <a href="https://firebase.google.com/terms/data-processing-terms">Firebase data processing terms</a>. If Gemini Nano is not available, the extension asks before it sends anything.</p>
+      <h3>What we store</h3>
+      <ul>
+        <li><b>On your device:</b> your mode, language and character names.</li>
+        <li><b>Shared character names:</b> if "Share names with other readers of this series" is on, names you add are saved under the name of the series, so other readers get the same spelling. They are not linked to you. You can turn sharing off at any time.</li>
+        <li><b>Usage counts:</b> after each translation we save the mode, the number of pages and bubbles, how they were read and how long it took, with a random number for your browser. No pictures, text, page addresses or titles. These are added into daily totals within about 15 minutes and then deleted.</li>
+        <li><b>Feedback you send:</b> your message, the kind of feedback, your rating, and your email only if you type it in. Unless you untick the box, we also add details about your last translation. We never add the page, its text or its address.</li>
       </ul>
 
       <h2>Services we use</h2>
-      <p>Google Firebase (AI Logic with Gemini, App Check, Authentication, Firestore, Remote Config, Hosting) and Google reCAPTCHA Enterprise on the website. The website also uses Cloudflare Web Analytics, which is cookieless and does not track individuals.</p>
+      <ul>
+        <li><b>Website:</b> Google Cloud and Firebase run our server and store the page counts. Google reCAPTCHA Enterprise and Firebase App Check help tell people from scripts. Our page translator runs on a server we rent from Hetzner, and the quick first reading runs on Modal. fal.ai and the AI companies it works with, such as OpenAI and Google, read and translate the text. Cloudflare Web Analytics counts visits without cookies.</li>
+        <li><b>Extension:</b> Google Firebase, with Gemini for reading and translating bubbles.</li>
+      </ul>
 
       <h2>Chrome Web Store user data policy</h2>
       <p>The use of information received from Google APIs and the browser adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements. Data is used only to provide the translation feature, is not sold, is not used for advertising, and is not used to determine creditworthiness or for lending purposes.</p>
@@ -75,7 +92,7 @@
       </ul>
 
       <h2>Your choices</h2>
-      <p>Use On-device mode to keep everything on your computer. Turn off name sharing in the side panel. Remove the extension to delete its local data. For questions or deletion requests, email <a href="mailto:team@measify.com">team@measify.com</a>.</p>
+      <p>Pick On-device to keep every page on your computer. On the website, clear the site data in your browser to remove what is saved there. In the extension, you can turn off name sharing in the side panel, and removing the extension deletes its local data. For questions, or to ask us to delete something, email <a href="mailto:team@measify.com">team@measify.com</a>.</p>
 
       <h2>Who we are</h2>
       <p>Mangit Web and Mangit for Chrome are made by Measify Kft, the team behind <a href="https://mangit.app/">Mangit</a>. The source code is public at <a href="https://github.com/mirzemehdi/mangit-web">github.com/mirzemehdi/mangit-web</a>.</p>

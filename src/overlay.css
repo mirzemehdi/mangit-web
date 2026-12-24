@@ -46,6 +46,11 @@
   outline-color: #a86400;
 }
 
+/* Finished pages: the text is in the image; this only opens the card (and is read out by screen readers). */
+.mangit-lens-bubble.mangit-lens-hover { background: none; border-radius: 6px; }
+.mangit-lens-hover span { opacity: 0; font-size: 1px; }
+.mangit-lens-path[hidden] { display: none; }
+
 /* Which model translated the bubble: cyan = on your computer, violet = cloud. */
 .mangit-lens-mark {
   position: absolute;

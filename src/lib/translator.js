@@ -343,14 +343,6 @@ export class HybridTranslator {
   }
 }
 
-// A bubble result we shouldn't trust and should re-ask in the cloud.
-export function needsSecondOpinion(r, target) {
-  if (!r.translation) return Boolean(r.original);
-  if (!r.confident) return true;
-  if (target !== "ja" && /[぀-ヿ一-鿿가-힯]/.test(r.translation)) return true;
-  return false;
-}
-
 export class DeviceTimeoutError extends Error {
   constructor() {
     super("Gemini Nano didn't answer in time.");

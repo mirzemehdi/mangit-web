@@ -12,7 +12,7 @@
 
 import { detectBubbles } from "./bubbles.js";
 import { crop, toImagePart } from "./imaging.js";
-import { needsSecondOpinion } from "./translator.js";
+import { needsSecondOpinion } from "./secondOpinion.js";
 
 const DETECT_MAX_SIDE = 900;
 const BUBBLE_PAD = 0.08;
