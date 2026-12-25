@@ -34,14 +34,14 @@
     </header>
     <main class="wrap legal">
       <h1>Privacy: Mangit Web and Mangit for Chrome</h1>
-      <p class="updated">Updated December 24, 2026. The first part is about the web translator at mangit.app/translate. The second part is about the "Mangit: Manga Translator for Chrome" extension, which works in a different way. The Mangit mobile app has <a href="https://mangit.app/privacy-policy">its own privacy policy</a>.</p>
+      <p class="updated">Updated December 25, 2026. The first part is about the web translator at mangit.app/translate. The second part is about the "Mangit: Manga Translator for Chrome" extension, which works in a different way. The Mangit mobile app has <a href="https://mangit.app/privacy-policy">its own privacy policy</a>.</p>
 
       <h2>In short</h2>
       <ul>
         <li>On-device translation keeps the page on your computer. Nothing about it is sent anywhere.</li>
         <li>Mangit translation on the website sends the page you translate to our server. We don't keep the page or its text.</li>
         <li>The extension never sends whole pages. In its Hybrid and Cloud modes it sends small pictures of speech bubbles to Google's Gemini.</li>
-        <li>You don't need an account. We don't ask for your name, and we don't collect your browsing history.</li>
+        <li>You don't need an account. If you buy pages, Stripe takes the payment and we keep the email you paid with. We don't collect your browsing history.</li>
         <li>We don't sell data and we don't show ads.</li>
       </ul>
 
@@ -55,7 +55,8 @@
       <h3>What we store</h3>
       <ul>
         <li><b>On your device:</b> the way of translating and the language you picked, and a pass that lets the site know how many pages you have left.</li>
-        <li><b>Your page count:</b> a random number for your browser, how many pages you have left and when you get new ones. It has no name, email or account.</li>
+        <li><b>Your page count:</b> a random number for your browser, how many pages you have left and when you get new ones. It has no name or account.</li>
+        <li><b>If you buy pages:</b> you pay on Stripe's page. We never see your card number. We store what you bought, the email you typed there and Stripe's number for the payment, together with your page count. We use the email to send you your purchase and, if you ask for it, a link that opens your pages in another browser. To limit how many links can be asked for, we keep codes made from the email and the internet address, marked for deletion after two days.</li>
         <li><b>A short record of each page you translate:</b> a code made from the page, so the same page is not counted twice in one day. The page can't be made again from this code. The record is marked for deletion after two days.</li>
         <li><b>Protection from abuse:</b> we count how many new visitors come from one internet address in a day. We store a code made from the address, not the address. Like most websites, our server also keeps short technical logs, which can include your internet address.</li>
         <li><b>Feedback you send:</b> your message, and your email only if you type it in. Unless you untick the box, we also add details about your last translation, such as the language, the number of bubbles and the browser version. We never add the page, its text or its address.</li>
@@ -76,7 +77,7 @@
 
       <h2>Services we use</h2>
       <ul>
-        <li><b>Website:</b> Google Cloud and Firebase run our server and store the page counts. Google reCAPTCHA Enterprise and Firebase App Check help tell people from scripts. Our page translator runs on a server we rent from Hetzner, and the quick first reading runs on Modal. fal.ai and the AI companies it works with, such as OpenAI and Google, read and translate the text. Cloudflare Web Analytics counts visits without cookies.</li>
+        <li><b>Website:</b> Google Cloud and Firebase run our server and store the page counts. Google reCAPTCHA Enterprise and Firebase App Check help tell people from scripts. Our page translator runs on a server we rent from Hetzner, and the quick first reading runs on Modal. fal.ai and the AI companies it works with, such as OpenAI and Google, read and translate the text. Stripe takes payments and Resend sends our emails. Cloudflare Web Analytics counts visits without cookies.</li>
         <li><b>Extension:</b> Google Firebase, with Gemini for reading and translating bubbles.</li>
       </ul>
 

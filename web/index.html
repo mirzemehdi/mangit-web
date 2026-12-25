@@ -167,7 +167,7 @@
      "name": "Is Mangit Web free to use?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "On-device translation in Chrome is free. Mangit translation is counted in pages: you start with 40 pages, then get 20 every week. You don't need an account."
+      "text": "On-device translation in Chrome is free. Mangit translation is counted in pages: you start with 40 pages, then get 20 every week. You can buy more. You don't need an account."
      }
     },
     {
@@ -207,7 +207,15 @@
      "name": "What happens when I use all my pages?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "You get 20 new pages every week. Until then you can keep reading with On-device in Chrome, or with the Mangit app on your phone."
+      "text": "You get 20 new pages every week. To read more now, get a plan or a page pack with the Get more pages button. You can also use On-device in Chrome, or the Mangit app on your phone."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "I paid. How do I use my pages in another browser?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Your pages are saved in the browser you paid with, without an account. In the other browser, open this page, press Already paid? and type the email you paid with. We send you a link that opens your pages there."
      }
     },
     {
@@ -300,6 +308,10 @@
           </div>
 
           <p id="balance" class="balance"><b id="pages-left">40</b> <span id="pages-word">pages left</span><small id="refill">Then 20 new pages every week</small></p>
+          <div id="shop-row" class="shop-row" hidden>
+            <button id="get-more" class="quiet accent" type="button">Get more pages</button>
+            <div><button id="paid-already" class="link-btn" type="button">Already paid?</button><button id="manage" class="link-btn" type="button" hidden>Manage your plan</button></div>
+          </div>
 
           <fieldset class="routes">
             <legend>How to translate</legend>
@@ -351,7 +363,7 @@
         <div class="faq-list">
           <details>
             <summary>Is Mangit Web free to use?</summary>
-            <p>On-device translation in Chrome is free. Mangit translation is counted in pages: you start with 40 pages, then get 20 every week. You don't need an account.</p>
+            <p>On-device translation in Chrome is free. Mangit translation is counted in pages: you start with 40 pages, then get 20 every week. You can buy more. You don't need an account.</p>
           </details>
           <details>
             <summary>Does Mangit Web upload my manga pages?</summary>
@@ -371,7 +383,11 @@
           </details>
           <details>
             <summary>What happens when I use all my pages?</summary>
-            <p>You get 20 new pages every week. Until then you can keep reading with On-device in Chrome, or with the Mangit app on your phone.</p>
+            <p>You get 20 new pages every week. To read more now, get a plan or a page pack with the Get more pages button. You can also use On-device in Chrome, or the Mangit app on your phone.</p>
+          </details>
+          <details>
+            <summary>I paid. How do I use my pages in another browser?</summary>
+            <p>Your pages are saved in the browser you paid with, without an account. In the other browser, open this page, press <a href="#restore">Already paid?</a> and type the email you paid with. We send you a link that opens your pages there.</p>
           </details>
           <details>
             <summary>Is there a Chrome extension?</summary>
@@ -398,6 +414,53 @@
         </div>
       </section>
     </main>
+
+    <dialog id="shop" class="shop" aria-labelledby="shop-title">
+      <form id="shop-form">
+        <div class="shop-head">
+          <h2 id="shop-title">Get more pages</h2>
+          <button class="shop-close" type="button" data-close aria-label="Close">×</button>
+        </div>
+        <div class="shop-body">
+          <fieldset id="shop-plans" class="routes">
+            <legend><b>Plans</b>Up to 1,000 pages every week, here and in the Mangit app.</legend>
+            <label><input type="radio" name="item" value="yearly" checked /><span><b>Yearly</b><em>$29.99 a year</em><small>About $2.50 a month</small></span></label>
+            <label><input type="radio" name="item" value="monthly" /><span><b>Monthly</b><em>$4.99 a month</em></span></label>
+            <label><input type="radio" name="item" value="lifetime" /><span><b>Lifetime</b><em>$39.99 once</em></span></label>
+          </fieldset>
+          <fieldset class="routes packs">
+            <legend><b>Page packs</b>Pay once. Pages stay until you use them, on this website only.</legend>
+            <label><input type="radio" name="item" value="pack10" /><span><b>10 pages</b><em>$0.99</em></span></label>
+            <label><input type="radio" name="item" value="pack30" /><span><b>30 pages</b><em>$1.99</em></span></label>
+            <label><input type="radio" name="item" value="pack80" /><span><b>80 pages</b><em>$3.99</em></span></label>
+          </fieldset>
+        </div>
+        <div class="shop-foot">
+          <p id="shop-billing" aria-live="polite"></p>
+          <p id="shop-error" class="shop-error" role="alert"></p>
+          <button id="shop-go" class="go" type="submit">Continue to payment</button>
+          <p class="shop-small">You pay through Stripe, in dollars or your own currency.</p>
+          <p class="shop-small"><a href="https://mangit.app/terms-conditions" target="_blank" rel="noopener">Terms</a> <button id="shop-restore" class="link-btn" type="button">Already paid?</button></p>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="restore" class="shop" aria-labelledby="restore-title">
+      <div class="shop-head">
+        <h2 id="restore-title">Already paid?</h2>
+        <button class="shop-close" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <form id="restore-form" class="shop-body">
+        <p>We send a link to your email. Open it in this browser to use your pages here.</p>
+        <label class="field"><span>The email you paid with</span><input id="restore-email" type="email" autocomplete="email" required maxlength="200" /></label>
+        <p id="restore-error" class="shop-error" role="alert"></p>
+        <button id="restore-go" class="go" type="submit">Send me the link</button>
+      </form>
+      <div id="restore-sent" class="shop-body" tabindex="-1" hidden>
+        <p><b>Check your email.</b> If this address bought pages, the link is on its way. It works once, for 30 minutes.</p>
+        <p>Nothing there after a few minutes? Look in your spam folder, or try the other email you may have paid with.</p>
+      </div>
+    </dialog>
 
     <footer class="site-foot">
       <div class="wrap foot-row">

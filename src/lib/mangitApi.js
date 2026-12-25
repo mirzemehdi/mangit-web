@@ -37,7 +37,7 @@ let pass = store.get(PASS_KEY);
 let balance = store.get(BALANCE_KEY);
 let onBalance = () => {};
 
-/** The last known { pages_left, next_refill_at, weekly_pages }, or null for a new reader. */
+/** The last known { pages_left, next_refill_at, weekly_pages, plan?, bought_pages?, can_buy }, or null for a new reader. */
 export const lastBalance = () => balance;
 export function watchBalance(fn) {
   onBalance = fn;
@@ -48,6 +48,11 @@ function setBalance(next) {
   store.set(BALANCE_KEY, next);
   onBalance(next);
 }
+// Another tab paid, opened a link or translated: take over its pass and balance.
+addEventListener("storage", (e) => {
+  if (e.key === PASS_KEY) pass = store.get(PASS_KEY);
+  if (e.key === BALANCE_KEY && (balance = store.get(BALANCE_KEY))) onBalance(balance);
+});
 
 // App Check: proves to the server that this is mangit.app in a real browser. Loaded only when a pass is needed.
 let appCheck;
@@ -113,9 +118,26 @@ async function call(name, body, timeoutMs) {
   }
 }
 
-/** Asks the server for the balance when a new week started since the last visit. Does nothing for a new reader. */
+/** Asks the server for the balance when a new week started since the last visit, or when there is a plan (it may have
+ * been renewed or cancelled). Does nothing for a new reader. */
 export async function refreshBalance() {
-  if (pass && balance && Date.now() >= balance.next_refill_at) await openSession();
+  if (pass && balance && (balance.plan || Date.now() >= balance.next_refill_at)) await openSession();
+}
+export const fetchBalance = openSession;
+
+// ---- buying (lib/shop.js)
+
+/** The payment page for [item]: monthly, yearly, lifetime, pack10, pack30 or pack80. */
+export const buy = async (item) => (await call("webBuy", { item })).url;
+/** Stripe's page to cancel the plan or change the card. */
+export const manage = async () => (await call("webManage", {})).url;
+/** Emails a link to what this address bought. The answer is the same when it bought nothing. */
+export const sendLink = async (email) => void (await post("webRestore", { email }, { "X-Firebase-AppCheck": await appCheckToken() }));
+/** Switches this browser to the balance behind an emailed link. */
+export async function openLink(link) {
+  const data = await post("webRestore", { link }, { "X-Firebase-AppCheck": await appCheckToken() });
+  pass = data.pass;
+  store.set(PASS_KEY, pass);
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

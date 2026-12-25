@@ -224,3 +224,36 @@ h3 { margin: 0 0 var(--s1); font-size: 18.5px; font-weight: 600; }
 .stage.working::after { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat; animation: working 1.4s linear infinite; }
 @keyframes working { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 @media (max-width: 700px) { .ways { grid-template-columns: 1fr; } }
+
+/* Get more pages (lib/shop.js) */
+.shop-row { display: grid; gap: var(--s1); }
+.shop-row[hidden], .shop-row .link-btn[hidden] { display: none; }
+.shop-row div { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.shop-row .link-btn, .shop-small .link-btn, .shop-small a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-2); font-size: 14px; text-decoration: underline; }
+.shop-row .link-btn:hover, .shop-small .link-btn:hover, .shop-small a:hover { color: var(--text); }
+.shop { width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--hair-2); border-radius: 14px; background: #15171b; color: var(--text); overflow: hidden; }
+.shop::backdrop { background: rgb(0 0 0 / 0.6); }
+.shop[open], .shop > form:first-child { display: flex; flex-direction: column; min-height: 0; }
+.shop > form:first-child { max-height: calc(100dvh - 26px); }
+.shop [hidden] { display: none; }
+.shop-head { display: flex; align-items: center; justify-content: space-between; padding: var(--s3) var(--s3) 0 var(--s5); }
+.shop-head h2 { margin: 0; font-size: 20px; }
+.shop-close { width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font: 26px/1 var(--body); cursor: pointer; }
+.shop-close:hover { color: var(--text); background: var(--surface-2); }
+.shop-body { display: grid; gap: var(--s5); padding: var(--s3) var(--s5) var(--s5); overflow-y: auto; }
+.shop-body p { margin: 0; color: var(--prose); font-size: 15px; line-height: 1.5; }
+.shop-body:focus { outline: none; }
+.shop .routes legend { padding: 0; line-height: 1.45; }
+.shop .routes legend b { font-size: 16px; }
+.shop .routes span { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 var(--s3); min-height: 48px; align-content: center; }
+.shop .routes em { font-style: normal; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+.shop .routes small { grid-column: 1 / -1; font-size: 14px; }
+.shop .packs { grid-template-columns: repeat(3, 1fr); }
+.shop .packs legend { grid-column: 1 / -1; }
+.shop .packs span { grid-template-columns: 1fr; padding: var(--s3); }
+.shop-foot { display: grid; gap: var(--s2); padding: var(--s4) var(--s5) var(--s1); border-top: 1px solid var(--hair); }
+.shop-foot p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--prose); }
+.shop-foot .shop-small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); font-size: 14px; color: var(--text-2); }
+.shop .shop-error { color: var(--cloud); }
+.shop .shop-error:empty { display: none; }
+.shop input[type="email"] { width: 100%; min-height: 48px; padding: 0 var(--s4); border: 1px solid var(--hair-2); border-radius: 10px; background: var(--bg); color: var(--text); font: 16px var(--body); }

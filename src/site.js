@@ -9,6 +9,7 @@ import { ACCEPT, ChapterError, openChapter } from "./lib/chapter.js";
 import { cutTallPages } from "./lib/strips.js";
 import { DEVICE_LANGUAGES, NanoTranslator, whyNoDevice } from "./lib/nano.js";
 import { lastBalance, MangitError, quickRead, refreshBalance, translatePage, watchBalance } from "./lib/mangitApi.js";
+import { balanceLine, initShop, openShop, showShopRow } from "./lib/shop.js";
 import { maybeAskForFeedback, noteRun, openFeedback } from "./lib/feedback.js";
 
 const LANGUAGES = [
@@ -163,6 +164,7 @@ function showWay() {
   $("target").replaceChildren(...names.map((n) => new Option(n, n)));
   $("target").value = names.includes(want) ? want : "English";
   $("balance").hidden = device;
+  showShopRow(lastBalance(), !device);
   updateButtons();
 }
 
@@ -449,13 +451,20 @@ async function explain(reason) {
   const [title, body] = texts[reason];
   say(`${title}. ${body}`);
   const device = deviceOffered();
+  const buy = b?.can_buy && ["out_of_pages", "day_limit", "month_limit"].includes(reason); // bought pages still work then
+  const now = [buy && "get more pages", device && "use On-device in this browser"].filter(Boolean);
+  const keepReading = [...now, "get the Mangit app on your phone"].join(", ").replace(/, ([^,]*)$/, now.length > 1 ? ", or $1" : " or $1");
   const choice = await ask({
     title,
-    body: `${body} Want to keep reading now? ${device ? "Use On-device in this browser, or get" : "Get"} the Mangit app on your phone.`,
+    body: `${body} Want to keep reading now? ${keepReading[0].toUpperCase()}${keepReading.slice(1)}.`,
     stores: true,
-    actions: device ? [{ id: "device", label: "Use On-device", primary: true }] : [],
+    actions: [
+      ...(device ? [{ id: "device", label: "Use On-device", primary: !buy }] : []),
+      ...(buy ? [{ id: "buy", label: "Get more pages", primary: true }] : []),
+    ],
     cancel: "I'll wait",
   });
+  if (choice === "buy") return openShop();
   if (choice !== "device") return;
   ways.find((w) => w.value === "device").checked = true;
   save("mangit.way", "device");
@@ -536,9 +545,10 @@ async function downloadChapter(kind) {
 // ------------------------------------------------------------ UI bits
 
 function showBalance(b) {
-  $("pages-left").textContent = b ? b.pages_left : STARTING_PAGES;
+  $("pages-left").textContent = b ? b.pages_left.toLocaleString("en") : STARTING_PAGES;
   $("pages-word").textContent = b?.pages_left === 1 ? "page left" : "pages left";
-  $("refill").textContent = b ? `${b.weekly_pages} new pages on ${dateOf(b.next_refill_at)}` : "Then 20 new pages every week";
+  $("refill").textContent = b ? balanceLine(b, dateOf) : "Then 20 new pages every week";
+  showShopRow(b, way() === "mangit");
 }
 
 function setBusy(on, stoppable = false) {
@@ -591,3 +601,4 @@ showNotice();
 showWay();
 refreshDevice();
 setChapter(demoChapter("ja_school"));
+initShop({ ask, say, keepOpen: () => chapter.kind !== "demo" });
