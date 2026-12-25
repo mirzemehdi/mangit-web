@@ -2,7 +2,7 @@
   "name": "mangit-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Translate manga pages in Chrome with hybrid on-device + cloud AI (Firebase AI Logic).",
+  "description": "Mangit Web: the manga translator at mangit.app/translate and the Mangit Chrome extension.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

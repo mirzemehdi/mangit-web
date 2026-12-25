@@ -54,6 +54,6 @@ ask before using the cloud, as in Chrome without Nano). Say so in the descriptio
 
 ## After approval
 
-- Add the store links to README, the /translate page (next to "Add to Chrome") and Devpost if still editable.
+- Add the store links to README, the /translate page (next to "Add to Chrome").
 - Tell Claude the item URLs: an Edge / Whale rating ask can then point to the right store
   (`LENS_STORE` in `src/lib/feedback.js`).

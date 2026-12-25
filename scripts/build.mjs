@@ -14,7 +14,7 @@ import { join } from "node:path";
 const watch = process.argv.includes("--watch");
 const prod = process.argv.includes("--prod");
 // --store: the Chrome Web Store package carries its own App Check debug token,
-// so revoking the judging token later doesn't break installed copies.
+// so revoking the local token later doesn't break installed copies.
 // --store=edge | --store=whale: the same package for Microsoft Edge Add-ons / Naver Whale Store. LENS_STORE tells
 // the extension which store it came from (the rating ask only links to the Chrome Web Store).
 const storeArg = process.argv.find((a) => a.startsWith("--store"));

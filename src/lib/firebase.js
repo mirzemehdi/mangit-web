@@ -48,7 +48,7 @@ export const app = initializeApp(firebaseConfig);
 // Firebase AI Logic is protected by App Check.
 // - Web demo: reCAPTCHA Enterprise attests real visitors on the site's domain.
 // - Extension: a chrome-extension:// page can't be attested by reCAPTCHA, so
-//   builds made for local testing and judging carry a registered debug token.
+//   extension builds carry a registered debug token.
 //   The custom provider is only reached when no debug token is configured.
 if (process.env.APP_CHECK_DEBUG_TOKEN) {
   self.FIREBASE_APPCHECK_DEBUG_TOKEN = process.env.APP_CHECK_DEBUG_TOKEN;
