@@ -1,0 +1,28 @@
+Read manga, manhwa and manhua in your language, right on the page you have open. Click the Mangit icon. It takes the original text out of the art and writes the translation in its place.
+
+HOW MANY PAGES YOU GET
+You start with 40 pages, then get 20 every week. No account needed. Want more? There are page packs and plans.
+
+HOW IT TRANSLATES
+• Mangit: redraws the whole page on our server, in 31 languages. A page usually takes less than a minute.
+• On-device works only in Google Chrome, so in Whale you translate with Mangit.
+
+MADE FOR READING
+• Japanese, Korean and Chinese pages, and long webtoon strips
+• New pages are translated while you read. You can turn this off.
+• Point at a bubble to see the original text, with pinyin for Chinese
+• Write a character's name once, and Mangit uses it on every page of the series
+• See the original page with one click
+• Shortcut: Alt+T
+
+WHAT MANGIT SEES
+Mangit looks at a page only when you click its icon or press Alt+T, or on websites you allowed. It asks for one website at a time. The page goes to our server to be translated. We don't keep the page or its text.
+
+HAVE A FILE?
+Open PDF, CBZ, CBR or EPUB chapters at mangit.app/translate. The website and the extension share the pages you have left.
+
+ALSO ON YOUR PHONE
+Mangit app for iPhone and Android: mangit.app
+
+Questions or bugs? Use "Send us feedback" in the side panel. We read every message.
+The code of the extension is public: github.com/mirzemehdi/mangit-web
