@@ -1,49 +1,66 @@
-// First-install check of the built extension in a brand-new Chrome for Testing profile:
-// the welcome tab opens on the demo reader, the uninstall URL is set, and the
-// store name resolves from _locales in the browser's language.
+// What happens when Chrome installs the extension, and when it updates one from before 0.3 with a reader's old
+// settings. It changes the version in the build while it runs, so give it a build of its own:
 //
-//   npm run build && node scripts/e2e-install.mjs
+//   OUT=dist-up node scripts/build.mjs && OUT=dist-up node scripts/e2e-install.mjs
 import { chromium } from "playwright-core";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const EXT = resolve("dist");
-function findCft() {
-  const base = join(homedir(), ".cache", "cft", "chrome");
-  const dir = readdirSync(base).sort().pop();
-  return join(base, dir, "chrome-mac-arm64", "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing");
-}
+const EXT = resolve(process.env.OUT ?? "dist-up");
+const cft = join(homedir(), ".cache", "cft", "chrome");
+const dir = readdirSync(cft).filter((d) => !d.startsWith(".")).sort().pop();
+const file = join(EXT, "manifest.json");
+const manifest = JSON.parse(readFileSync(file, "utf8"));
+const save = (version) => writeFileSync(file, JSON.stringify({ ...manifest, version }, null, 2));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let bad = 0;
+const check = (what, ok, got) => {
+  if (!ok) bad++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : ` -> ${JSON.stringify(got)}`}`);
+};
 
 const profile = mkdtempSync(join(tmpdir(), "mangit-install-"));
 const context = await chromium.launchPersistentContext(profile, {
-  executablePath: findCft(),
-  headless: false,
+  executablePath: join(cft, dir, "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
   ignoreDefaultArgs: true,
-  args: [`--user-data-dir=${profile}`, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check",
-    `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, "--lang=ja"],
+  args: [`--user-data-dir=${profile}`, "--remote-debugging-pipe", "--headless=new", "--no-first-run", "--no-default-browser-check", "--enable-unsafe-extension-debugging"],
 });
-try {
-  // Chrome for Testing runs its own extension workers too: find ours by short_name.
-  let worker;
-  for (let i = 0; i < 30 && !worker; i++) {
-    for (const w of context.serviceWorkers()) {
-      if ((await w.evaluate(() => chrome.runtime.getManifest().short_name).catch(() => "")) === "Mangit") worker = w;
-    }
-    if (!worker) await new Promise((r) => setTimeout(r, 500));
+const browser = await context.browser().newBrowserCDPSession();
+/** Installs the build, or updates to it when its version changed; answers the extension's running worker. */
+async function load(version) {
+  save(version);
+  await browser.send("Extensions.loadUnpacked", { path: EXT });
+  for (let i = 0; i < 40; i++, await sleep(250)) {
+    for (const w of context.serviceWorkers()) if ((await w.evaluate(() => chrome.runtime.getManifest().version).catch(() => "")) === version) return w;
   }
-  if (!worker) throw new Error("Mangit service worker not found");
-  await new Promise((r) => setTimeout(r, 3000));
-  const result = await worker.evaluate(async () => ({
-    name: chrome.i18n.getMessage("extName"),
-    version: chrome.runtime.getManifest().version,
-  }));
-  result.pages = context.pages().map((p) => p.url());
-  const welcome = result.pages.find((u) => u.includes("/translate/reader") && u.includes("welcome=1"));
-  console.log(JSON.stringify(result, null, 1));
-  console.log(welcome ? "OK welcome tab opened" : "FAIL no welcome tab");
-  if (!welcome) process.exitCode = 1;
+  throw new Error(`version ${version} did not start`);
+}
+const until = async (test) => {
+  for (let i = 0; i < 24; i++, await sleep(250)) if (await test()) return true;
+  return false;
+};
+
+try {
+  let worker = await load("0.2.7");
+  const tabs = () => context.pages().map((p) => p.url());
+  check("installed: the first page to try is open", await until(() => tabs().some((u) => /\/translate\/reader.*welcome=1/.test(u))), tabs());
+  for (const [route, target, way, notice, language] of [["auto", "es", "mangit", true, "Spanish"], ["device", "ja", "device", false, "Japanese"]]) {
+    worker = await load("0.2.7");
+    await worker.evaluate((s) => chrome.storage.local.clear().then(() => chrome.storage.local.set(s)), { route, target, shareNames: true, "glossary:x": [{ from: "a", to: "b" }] });
+    const open = tabs().length;
+    worker = await load(manifest.version);
+    let got;
+    const ok = await until(async () => {
+      got = await worker.evaluate(() => chrome.storage.local.get());
+      return got.way === way && got.notice === notice && got.target === language && !("route" in got) && got["glossary:x"];
+    });
+    check(`updated from 0.2.7 (${route}, ${target})`, ok, got);
+    check("and no tab opened", tabs().length === open, tabs());
+  }
 } finally {
+  save(manifest.version);
   await context.close();
   rmSync(profile, { recursive: true, force: true });
 }
+process.exit(bad ? 1 : 0);

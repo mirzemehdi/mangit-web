@@ -36,15 +36,9 @@ Mangit takes the original text out of the art and writes the translation in. Or 
 
 ## Chrome extension
 
-[Mangit for Chrome](https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm?utm_source=github&utm_medium=readme) translates the manga page you're reading on any website, from a side panel. Open a manga page, click the Mangit icon and press **Translate this page** (Alt+T). You can try it on the [demo reader](https://mangit.app/translate/reader.html).
+[Mangit for Chrome](https://chromewebstore.google.com/detail/hkopgifmbicjelgckjbnkgjhlmdgopnm?utm_source=github&utm_medium=readme) translates the manga page you're reading on any website. Open a manga page and click the Mangit icon, or press Alt+T. You can try it on the [demo reader](https://mangit.app/translate/reader?c=ja_school).
 
-The extension is separate from the website for now. It has its own older engine, which writes the translation over each bubble, and pages are not counted there. It has three modes:
-
-- **On-device:** every bubble is read on your computer. Nothing is sent.
-- **Hybrid:** your computer reads the easy bubbles. The hard ones, such as Japanese written from top to bottom, go to the cloud.
-- **Cloud:** every bubble goes to the cloud. All readers share a monthly limit; when it is used up, On-device keeps working.
-
-On-device needs Chrome 139 or newer on a computer. The side panel offers the one-time model download and says what to turn on if Chrome asks for it.
+It has the same two ways to translate as the website, and from version 0.3 it uses the same pages. The finished page is drawn over the website's picture; the website itself is not changed. New pages are translated as you read, long webtoon strips are put together first, and character names you write once are used on every page of the series.
 
 ## What's in this repository
 
@@ -54,21 +48,21 @@ The website's page (`mangit.app/translate`) and the Chrome extension. The server
 web/, src/site.js          the website
 src/lib/mangitApi.js       talks to Mangit's server: pages, balance, feedback
 src/lib/shop.js            plans, page packs, "Already paid?"
-src/lib/nano.js            On-device on the website: Chrome's built-in model
+src/lib/linkSite.js        shares one page count with the extension
+
+src/sidepanel.*            the extension's side panel
+src/content.js             finds the pictures on a website, draws the finished pages
+src/lib/pages.js           joins cut webtoon pictures into pages
+src/background.js          icon, shortcut, the page count shared with the website
+
+src/lib/nano.js, device.js On-device: Chrome's built-in model
 src/lib/strips.js          cuts long webtoon pages into parts
-
-src/sidepanel.*            the extension's side panel      src/content.js  text over the page
-src/web.js                 the extension's chapter page
-src/lib/pipeline.js        which bubble is read where
-src/lib/translator.js      the extension's models and prompts
-src/lib/sharedGlossary.js  character names shared per series
-functions/                 the extension's monthly spending limit
-
 src/lib/bubbles.js         finds speech bubbles, their shape and text direction (no AI model)
 src/lib/overlay.js         writes the translation over a bubble
 src/lib/chapter.js         opens PDF, CBZ, CBR and EPUB
 src/lib/exporter.js        saves translated CBZ and PDF
-bench/, src/bench.js       benchmark for the extension's engine
+bench/, src/bench.js       benchmark of the first extension (translator.js, pipeline.js)
+functions/                 spending limit for extension versions before 0.3
 ```
 
 ## Build from source
@@ -79,18 +73,18 @@ cp .env.example .env.local   # your own Firebase web app config
 npm run build                # dist/ (extension), web-dist/ (website), bench-dist/ (benchmark)
 ```
 
-To run the extension, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `dist/`. The build needs your own Firebase project, and `.env.example` says which values. The Cloud and Hybrid modes also need AI Logic, App Check, anonymous sign-in and Firestore turned on in it. Mangit's server only accepts requests from mangit.app, so a copy of the website can use On-device only.
+To run the extension, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `dist/`. Mangit's server only accepts requests from mangit.app and the extension in the stores, so your own copy can use On-device only. The Firebase values in `.env.example` are for the website and the benchmark.
 
 | Command | What it does |
 |---|---|
 | `npm run test:detector` | Bubble finder against pages with known answers |
 | `npm run bench` | Opens the benchmark page on localhost |
 | `node scripts/bench-chrome.mjs device,auto,cloud 5` | Runs the benchmark in Chrome and saves the results |
-| `node scripts/e2e-extension.mjs auto ja_school` | Loads the extension, translates the demo reader, saves screenshots |
+| `node scripts/e2e-extension.mjs` | Loads the extension in Chrome with a stand-in server and checks it on test websites |
 
 ## Extension benchmark
 
-The extension's engine on 15 test pages (5 Japanese, 5 Korean, 5 Chinese) translated to English, November 2026, Chrome 158 on a MacBook Pro M1 Pro. This is not the engine the website's Mangit mode uses.
+The engine of the first extension (before 0.3) on 15 test pages (5 Japanese, 5 Korean, 5 Chinese) translated to English, November 2026, Chrome 158 on a MacBook Pro M1 Pro. Mangit mode does not use it. On-device still reads bubbles the same way.
 
 | Mode | Bubbles found | Text read right | Names right | Bubbles on your computer | First bubble | Whole page |
 |---|---|---|---|---|---|---|

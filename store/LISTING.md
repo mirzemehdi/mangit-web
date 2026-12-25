@@ -1,60 +1,57 @@
 # Chrome Web Store listing: Mangit
 
-Upload: `store/mangit-chrome-0.2.4.zip`
+Upload: `store/mangit-chrome-0.3.0.zip` (`node scripts/build.mjs --store`)
+
+The server refuses the extension until `config/web_translate` has `extension_open: true`. Turn it on **before** sending
+the package for review, and put the new privacy page online the same day.
 
 ## Store listing tab
 
-**Name** (from manifest): Mangit: Manga Translator for Chrome
+**Name** (from the package): Mangit: Manga Translator for Chrome
 
-**Summary** (132 max, from manifest description, 118 chars):
-Translate manga, manhwa and manhua on any website. Free, about 2 seconds a page, with on-device AI when Chrome has it.
-
-> If the manifest description differs, the store shows the manifest one. Keep them in sync.
+**Summary** (from the package, `public/_locales`, 132 characters at most):
+Translate manga, manhwa and manhua on any website. Mangit redraws the page in your language. No account needed.
 
 **Category:** Tools
-**Language:** English
+**Language:** English. The 8 other languages are in `store/listings/*.txt`.
 
 **Description:**
 
 ```
-Read raw manga, manhwa and manhua in English (or 13 other languages) right on the page you're reading. Open the side panel, press Translate, and the translation is lettered into each speech bubble in about two seconds.
+Read manga, manhwa and manhua in your language, right on the page you have open. Click the Mangit icon. It takes the original text out of the art and writes the translation in its place.
 
-FREE, NO ACCOUNT, NO API KEY
-Install and press Translate. Nothing to sign up for, nothing to paste in.
+HOW MANY PAGES YOU GET
+You start with 40 pages, then get 20 every week. No account needed. Want more? There are page packs and plans. Translating on your own computer does not use up pages.
 
-FAST
-Every bubble is read at the same time, so a full page usually takes 2 to 4 seconds in Cloud mode.
-
-PRIVATE WHEN YOU WANT IT
-Choose where the AI runs:
-• On-device: Gemini Nano, the AI built into Chrome, reads every bubble on your computer. Nothing leaves it.
-• Hybrid: Gemini Nano first, and only the hard bubbles (like vertical Japanese) go to the cloud.
-• Cloud: Gemini in the cloud reads everything at once. Fastest, and works in any Chrome.
-If Gemini Nano isn't available, Mangit asks before anything goes to the cloud. It never switches silently.
+TWO WAYS TO TRANSLATE
+• Mangit: redraws the whole page on our server, in 31 languages. A page usually takes less than a minute.
+• On-device: the AI built into Chrome reads the bubbles. The page stays on your computer, and it costs nothing. It writes English, Spanish and Japanese, makes more mistakes, and needs a strong computer with about 22 GB of free disk space.
+With On-device, no page goes to our server unless you press a button.
 
 MADE FOR READING
-• Japanese, Korean and Chinese pages, vertical and horizontal text
-• Lettering fitted to each bubble's shape
-• Hover a bubble to see the original text and who translated it
-• Character names: add a spelling once and every page uses it, optionally shared with other readers of the series
-• Auto-translate as you scroll: new bubbles and next pages translate by themselves
-• Show original / clear with one click, keyboard shortcut Alt+T
+• Japanese, Korean and Chinese pages, and long webtoon strips
+• New pages are translated while you read. You can turn this off.
+• Point at a bubble to see the original text, with pinyin for Chinese
+• Write a character's name once, and Mangit uses it on every page of the series
+• See the original page with one click
+• Shortcut: Alt+T
 
-WHOLE CHAPTERS TOO
-Open a PDF, CBZ, CBR or EPUB file (or a single image), translate one page or the whole chapter, and download it translated as PNG, CBZ or PDF. Files are read in your browser and never uploaded.
+WHAT MANGIT SEES
+Mangit looks at a page only when you click its icon or press Alt+T, or on websites you allowed. It asks for one website at a time. In Mangit mode, the page goes to our server to be translated. We don't keep the page or its text.
 
-OPEN SOURCE
-The code is public at github.com/mirzemehdi/mangit-web. Built with Firebase AI Logic hybrid inference.
+HAVE A FILE?
+Open PDF, CBZ, CBR or EPUB chapters at mangit.app/translate. The website and the extension share the pages you have left.
 
 ALSO ON YOUR PHONE
-The free Mangit app for iPhone and Android redraws whole pages with cleaned art: mangit.app
+Mangit app for iPhone and Android: mangit.app
 
-Questions or bugs? Use the Feedback button in the side panel. We read every message.
+Questions or bugs? Use "Send us feedback" in the side panel. We read every message.
+The code of the extension is public: github.com/mirzemehdi/mangit-web
 ```
 
 **Graphic assets:**
 - Store icon 128×128: `dist/icons/icon128.png`
-- Screenshots 1280×800: `store/1-translate-japanese.png`, `store/2-hover-original.png`, `store/3-open-chapters.png`
+- Screenshots 1280×800: `store/1-translate-page.png`, `store/2-see-original.png`, `store/3-webtoons.png`
 - Small promo tile 440×280: `store/promo-small-440x280.png`
 - Marquee 1400×560: `store/promo-marquee-1400x560.png`
 
@@ -65,22 +62,22 @@ Questions or bugs? Use the Feedback button in the side panel. We read every mess
 ## Privacy practices tab
 
 **Single purpose:**
-Translate the text in manga and comic speech bubbles on the page the user is reading (or in a file they open) and show the translation over each bubble.
+Translate the text on the manga or comic page the user is reading and show the translated page in its place.
 
 **Permission justifications:**
-- `sidePanel`: The translator's controls (Translate button, mode, language, character names) live in Chrome's side panel next to the page.
-- `activeTab`: When the user presses Translate, the extension takes a screenshot of the visible tab to find the speech bubbles on that page.
-- `scripting`: Injects the content script and stylesheet that draw the translated lettering over each bubble on the current page, only after the user presses Translate.
-- `storage`: Saves the user's settings (mode, target language) and the character names they add, on their device.
-- Host permission: none at install. `<all_urls>` is an optional permission, requested only if the user clicks "Allow on all sites" in the side panel, so they don't have to click the toolbar icon again on every new page. Pages are only read when the user presses Translate.
+- `sidePanel`: The translator's controls (Translate button, pages left, language, character names) live in the browser's side panel next to the page.
+- `activeTab`: When the user clicks the icon or presses Alt+T, the extension finds the comic pictures on that tab and reads them. If a website does not let a picture be read, the extension takes a picture of the visible tab instead.
+- `scripting`: Adds the script and styles that find the comic pictures and draw the translated page over them, only on a page where the user started a translation or a website the user allowed.
+- `storage`: Saves the user's settings, the character names they add and the number that keeps their page count, on their device.
+- Host permission: none at install. `<all_urls>` is optional and is never asked for as a whole: when the user agrees, the extension asks for the one website they are reading, so the next chapters work without clicking the icon again.
 
-**Remote code:** No, I am not using remote code. (All JavaScript is in the package. Network calls go to Firebase/Gemini APIs and return data, not code.)
+**Remote code:** No, I am not using remote code. (All JavaScript is in the package. Calls to our server return pictures and data, not code.)
 
 **Data usage (tick these):**
-- **Website content**: yes. When the user translates in Hybrid or Cloud mode, cropped images of speech bubbles are sent to Google Gemini via Firebase AI Logic to read and translate them. Not stored.
-- Everything else (personally identifiable info, health, financial, authentication, personal communications, location, web history, user activity): **no**.
-  - Anonymous usage counts (number of pages, mode, timings) are not tied to a person and contain no browsing data. If the form insists, tick "User activity" and explain: anonymous counts of translations, no page addresses.
-  - Feedback is only sent when the user writes it themselves; the optional email is typed by the user.
+- **Website content**: yes. In Mangit mode the picture of the comic page is sent to our server, which finds the text and has it read and translated by AI companies we use. Not stored. In On-device mode nothing is sent.
+- **Personally identifiable information**: yes. Only the email a user may type into the feedback form.
+- **Location**: yes, because the form counts internet addresses as location. The server sees the address of each request, uses a code made from it to limit how many new page counts one address can start in a day, and keeps short technical logs.
+- Everything else (health, financial, authentication, personal communications, web history, user activity): **no**. Payments happen on mangit.app through Stripe, not in the extension.
 
 **Certify (tick all three):**
 - I do not sell or transfer user data to third parties, outside of the approved use cases
@@ -93,10 +90,10 @@ Translate the text in manga and comic speech bubbles on the page the user is rea
 
 - Visibility: Public
 - Regions: All regions
-- Price: Free (no in-app purchases)
+- Contains in-app purchases: **yes** (page packs and plans, bought on mangit.app)
 
 ## Test instructions (for the reviewer)
 
 ```
-No login needed. Open any page with manga images, for example the demo at https://mangit.app/translate/ (or open the side panel's "Open a PDF, CBZ, CBR or EPUB…" and use a sample from https://mangit.app/translate/samples/monday-team-lead-ep1.cbz). Click the extension icon to open the side panel, choose "Cloud" and press "Translate this page". Translations appear over the speech bubbles in a few seconds; hover one to see the original. On-device and Hybrid modes need Gemini Nano (desktop Chrome 139+); without it the extension asks before using the cloud.
+No login needed. Open https://mangit.app/translate/reader?c=ja_school and click the Mangit icon in the toolbar. The side panel opens and the page on the screen is translated, usually in less than a minute. Point at a bubble to see the original text. "Show original" switches back. The first 40 pages cost nothing. On-device mode needs Chrome's built-in AI model and a strong computer; the panel says so when it is not available.
 ```

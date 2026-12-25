@@ -1,11 +1,9 @@
-// Mangit's own server (mangit.app only): the finished page, the quick first read, the page balance and feedback.
+// Mangit's own server: the finished page, the quick first read, the page balance and feedback.
 // The server decides every balance; this file only remembers the reader's pass and the last balance it was told.
-import { initializeApp } from "firebase/app";
-import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { BALANCE_KEY, PASS_KEY } from "./link.js";
+import * as store from "mangit-store"; // build.mjs: storeWeb.js, or storeExtension.js for the extension
 
 const BASE = process.env.MANGIT_API_BASE || "https://us-central1-mangit-app.cloudfunctions.net/";
-const PASS_KEY = "mangit.pass";
-const BALANCE_KEY = "mangit.balance";
 const PAGE_TIMEOUT_MS = 170_000;
 const MAX_UPLOAD_BYTES = 8_000_000;
 const QUICK_MAX_SIDE = 1280;
@@ -17,21 +15,6 @@ export class MangitError extends Error {
     this.reason = reason;
   }
 }
-
-const store = {
-  get(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "null");
-    } catch {
-      return null;
-    }
-  },
-  set(key, value) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {} // private window: the pass lives as long as the page
-  },
-};
 
 let pass = store.get(PASS_KEY);
 let balance = store.get(BALANCE_KEY);
@@ -48,29 +31,23 @@ function setBalance(next) {
   store.set(BALANCE_KEY, next);
   onBalance(next);
 }
-// Another tab paid, opened a link or translated: take over its pass and balance.
-addEventListener("storage", (e) => {
-  if (e.key === PASS_KEY) pass = store.get(PASS_KEY);
-  if (e.key === BALANCE_KEY && (balance = store.get(BALANCE_KEY))) onBalance(balance);
+// Another tab, or the other of website and extension, paid, opened a link or translated: take over its pass and balance.
+store.onChange((key) => {
+  if (key === PASS_KEY) pass = store.get(PASS_KEY);
+  if (key === BALANCE_KEY && (balance = store.get(BALANCE_KEY))) onBalance(balance);
 });
 
-// App Check: proves to the server that this is mangit.app in a real browser. Loaded only when a pass is needed.
-let appCheck;
-async function appCheckToken() {
-  if (!process.env.MANGIT_RECAPTCHA_SITE_KEY) return "local"; // a local build; the real server refuses it
-  appCheck ??= initializeAppCheck(
-    initializeApp(
-      {
-        apiKey: process.env.MANGIT_FIREBASE_API_KEY,
-        projectId: process.env.MANGIT_FIREBASE_PROJECT_ID,
-        appId: process.env.MANGIT_FIREBASE_APP_ID,
-      },
-      "mangit",
-    ),
-    { provider: new ReCaptchaEnterpriseProvider(process.env.MANGIT_RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: false },
-  );
+/** The balance in use, and taking over another one (link.js). */
+export const current = () => ({ pass, balance });
+export function adopt(next) {
+  pass = next.pass;
+  store.set(PASS_KEY, pass);
+  setBalance(next.balance);
+}
+
+async function proof() {
   try {
-    return (await getToken(appCheck)).token;
+    return await store.proof();
   } catch (err) {
     console.info("App Check failed", err?.code ?? err?.message);
     throw new MangitError("app_check");
@@ -99,7 +76,7 @@ async function post(name, body, headers = {}, timeoutMs = 30_000) {
 let opening;
 function openSession() {
   opening ??= (async () => {
-    const data = await post("webSession", pass ? { pass } : {}, { "X-Firebase-AppCheck": await appCheckToken() });
+    const data = await post("webSession", pass ? { pass } : {}, await proof());
     pass = data.pass;
     store.set(PASS_KEY, pass);
   })().finally(() => (opening = null));
@@ -132,22 +109,23 @@ export const buy = async (item) => (await call("webBuy", { item })).url;
 /** Stripe's page to cancel the plan or change the card. */
 export const manage = async () => (await call("webManage", {})).url;
 /** Emails a link to what this address bought. The answer is the same when it bought nothing. */
-export const sendLink = async (email) => void (await post("webRestore", { email }, { "X-Firebase-AppCheck": await appCheckToken() }));
+export const sendLink = async (email) => void (await post("webRestore", { email }, await proof()));
 /** Switches this browser to the balance behind an emailed link. */
 export async function openLink(link) {
-  const data = await post("webRestore", { link }, { "X-Firebase-AppCheck": await appCheckToken() });
+  const data = await post("webRestore", { link }, await proof());
   pass = data.pass;
   store.set(PASS_KEY, pass);
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The finished page: { blob, bubbles }, or { blob: null, bubbles: [] } for a page without text (costs nothing). */
-export async function translatePage(blob, language) {
+/** [names]: { original: translation } of characters. The finished page: { blob, bubbles }, or { blob: null, bubbles: [] } for a page without text (costs nothing). */
+export async function translatePage(blob, language, names = {}) {
   const image = await toBase64(await uploadable(blob));
+  const body = { image_base64: image, target_language: language, names: Object.entries(names).map(([source, target]) => ({ source, target })) };
   for (let attempt = 1; ; attempt++) {
     try {
-      const data = await call("webTranslate", { image_base64: image, target_language: language }, PAGE_TIMEOUT_MS);
+      const data = await call("webTranslate", body, PAGE_TIMEOUT_MS);
       if (data.no_text) return { blob: null, bubbles: [] };
       return {
         blob: await (await fetch(`data:${data.mime};base64,${data.image_base64}`)).blob(),
@@ -185,7 +163,7 @@ export async function quickRead(blob, language) {
   }));
 }
 
-export const sendFeedback = (text) => call("webFeedback", { text, version: "web" });
+export const sendFeedback = (text) => call("webFeedback", { text, version: store.VERSION });
 
 // ---- images
 

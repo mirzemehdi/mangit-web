@@ -101,3 +101,10 @@
 .mangit-lens-bubble.mangit-lens-narrow { border-radius: 48% / 30%; }
 .mangit-lens-bubble.mangit-lens-rect { border-radius: 3px; }
 .mangit-lens-bubble.mangit-lens-grown { box-shadow: 0 0 0 1.5px #111; }
+
+/* On other websites (content.js): the layer sits next to the picture. The site's own styles must not move it. */
+div.mangit-lens-on-page { all: initial; position: absolute !important; z-index: auto !important; display: block; pointer-events: none; }
+div.mangit-lens-on-page.mangit-lens-hidden { display: none; }
+div.mangit-lens-part { all: initial; position: absolute; inset: 0; display: block; pointer-events: none; }
+div.mangit-lens-picture { all: initial; position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
+div.mangit-lens-cover { all: initial; position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; background: #0b0c0f; }

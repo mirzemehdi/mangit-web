@@ -1,8 +1,9 @@
 // Get more pages (mangit.app/translate only): plans and page packs through Stripe Checkout, without sign-in.
 // A purchase belongs to this browser's page balance. "Already paid?" emails a link that opens it in another browser.
+import { PLAN_NAMES } from "./dialogs.js";
+import { linkExtension } from "./linkSite.js";
 import { buy, fetchBalance, lastBalance, manage, openLink, sendLink } from "./mangitApi.js";
 
-const PLAN_NAMES = { monthly: "Monthly plan", yearly: "Yearly plan", lifetime: "Lifetime plan" };
 const PACK_PAGES = { pack10: 10, pack30: 30, pack80: 80 };
 // The prices are set in Stripe (stripe_catalog.sh in the main repo). Change them there and in index.html together.
 const BILLING = {
@@ -49,17 +50,6 @@ const buying = {
 };
 const arrived = ({ item, bought }, b) => (PLAN_NAMES[item] ? !!b?.plan : (b?.bought_pages ?? 0) > bought);
 
-/** The line under the page count. [dateOf] writes a date. */
-export function balanceLine(b, dateOf) {
-  const bought = b.bought_pages ? `${b.bought_pages.toLocaleString("en")} bought` : "";
-  if (!b.plan) return `${bought ? `${bought}. ` : ""}${b.weekly_pages} new pages on ${dateOf(b.next_refill_at)}`;
-  const name = PLAN_NAMES[b.plan.name];
-  const next = b.plan.ends_at
-    ? `${name}, ends on ${dateOf(b.plan.ends_at)}`
-    : `${name}. Back to ${b.plan.weekly_pages.toLocaleString("en")} pages on ${dateOf(b.plan.next_refill_at)}`;
-  return bought ? `${next}. ${bought}, used last` : next;
-}
-
 /** The buttons under the page count. */
 export function showShopRow(b, shown = true) {
   $("shop-row").hidden = !shown || !b?.can_buy;
@@ -88,8 +78,9 @@ function openRestore(note = "") {
 /**
  * Wires everything up. [ask]: the page's own dialog. [say]: its status line. [keepOpen]: true while the reader has
  * their own file open; paying then happens in a new tab, because leaving the page would lose the file.
+ * [linked]: settles when the extension, if there is one, has been asked for its balance.
  */
-export function initShop({ ask, say, keepOpen }) {
+export function initShop({ ask, say, keepOpen, linked }) {
   /** Goes to a page of Stripe. The tab must open in the click itself, or the browser blocks it. */
   async function leave(button, getUrl, errorTo, onTab = () => {}) {
     const label = button.textContent;
@@ -169,6 +160,7 @@ export function initShop({ ask, say, keepOpen }) {
     if (!ok) return;
     try {
       await openLink(token);
+      linkExtension(true);
       say("Your pages are here.");
     } catch (err) {
       openRestore(err.reason === "bad_link" ? "This link was used already or is too old. Get a new one." : problem(err));
@@ -183,6 +175,7 @@ export function initShop({ ask, say, keepOpen }) {
       const b = await fetchBalance().then(lastBalance, () => null);
       if (!arrived(bought, b)) continue;
       buying.set(null);
+      linkExtension(true);
       say("");
       return ask({
         title: PLAN_NAMES[item] ? `Your ${PLAN_NAMES[item].toLowerCase()} is on` : `Your ${PACK_PAGES[item]} pages are here`,
@@ -194,11 +187,21 @@ export function initShop({ ask, say, keepOpen }) {
     say("Your payment is still being checked. Your pages will show up here. Reload in a few minutes.");
   }
 
+  /** The extension's Get more pages button opens the website here, with the same balance. */
+  async function fromExtension() {
+    await linked;
+    if (!lastBalance()?.can_buy) await fetchBalance().catch(() => {});
+    if (lastBalance()?.can_buy) openShop();
+    else say("Buying is closed right now. Please try again later.");
+  }
+
   function readHash() {
     const token = /^#open=([\w-]+)$/.exec(location.hash)?.[1];
-    if (!token && location.hash !== "#restore") return;
+    const more = location.hash === "#get-more";
+    if (!token && !more && location.hash !== "#restore") return;
     history.replaceState(null, "", location.pathname + location.search);
-    if (token) useLink(token);
+    if (more) fromExtension();
+    else if (token) useLink(token);
     else openRestore();
   }
   addEventListener("hashchange", readHash);

@@ -1,4 +1,4 @@
-// Feedback from mangit.app: one text to Mangit's server. The reader's words come before the technical details, so
+// Feedback from mangit.app and the extension: one text to Mangit's server. The reader's words come before the technical details, so
 // only the details are cut when it gets too long.
 import { sendFeedback } from "./mangitApi.js";
 

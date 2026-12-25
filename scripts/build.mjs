@@ -13,8 +13,7 @@ import { join } from "node:path";
 
 const watch = process.argv.includes("--watch");
 const prod = process.argv.includes("--prod");
-// --store: the Chrome Web Store package carries its own App Check debug token,
-// so revoking the local token later doesn't break installed copies.
+// --store: the package for the Chrome Web Store. It only knows the live server.
 // --store=edge | --store=whale: the same package for Microsoft Edge Add-ons / Naver Whale Store. LENS_STORE tells
 // the extension which store it came from (the rating ask only links to the Chrome Web Store).
 const storeArg = process.argv.find((a) => a.startsWith("--store"));
@@ -56,6 +55,8 @@ const KEYS = [
   "MANGIT_FIREBASE_APP_ID",
   "MANGIT_RECAPTCHA_SITE_KEY",
   "MANGIT_API_BASE",
+  "MANGIT_EXTENSION_IDS",
+  "MANGIT_SITE",
 ];
 function defines(overrides = {}) {
   const all = { ...env, ...overrides };
@@ -66,7 +67,7 @@ function defines(overrides = {}) {
 
 const common = {
   bundle: true,
-  alias: { fs: "./src/shims/empty.js", path: "./src/shims/empty.js", "feedback-store": "./src/lib/feedbackFirestore.js" },
+  alias: { fs: "./src/shims/empty.js", path: "./src/shims/empty.js" },
   target: "chrome139",
   minify: !watch,
   sourcemap: watch ? "inline" : false,
@@ -74,44 +75,43 @@ const common = {
 };
 
 // ---- extension
-rmSync("dist", { recursive: true, force: true });
-mkdirSync("dist", { recursive: true });
-cpSync("public", "dist", { recursive: true });
-for (const f of ["sidepanel.html", "sidepanel.css", "overlay.css"]) cpSync(`src/${f}`, `dist/${f}`);
+const DIST = process.env.OUT ?? "dist";
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(DIST, { recursive: true });
+cpSync("public", DIST, { recursive: true });
+for (const f of ["sidepanel.html", "sidepanel.css", "overlay.css"]) cpSync(`src/${f}`, `${DIST}/${f}`);
 // The store package asks for page access only when needed (activeTab, or the
-// optional "all sites" grant). Local/test builds get it at install, because
-// automated runs can't click Chrome's permission prompt.
+// optional grant for one site). Local builds get all sites at install, because automated runs can't click Chrome's
+// permission prompt; ASK_ACCESS=1 builds one that has to ask, like the store package.
 {
   const manifest = JSON.parse(readFileSync("src/manifest.json", "utf8"));
-  if (!store) manifest.host_permissions = ["<all_urls>"];
-  writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2));
+  if (!store) {
+    if (!process.env.ASK_ACCESS) manifest.host_permissions = ["<all_urls>"];
+    manifest.externally_connectable.matches.push("http://localhost/*");
+  }
+  writeFileSync(DIST + "/manifest.json", JSON.stringify(manifest, null, 2));
   // Edge / Whale: the store name and summary come from _locales and must not say "for Chrome" or promise
   // Chrome's on-device AI, so those builds take browser-neutral names from store/names-other-browsers.json.
   if (storeName && storeName !== "chrome") {
     const names = JSON.parse(readFileSync("store/names-other-browsers.json", "utf8"));
     for (const [loc, msgs] of Object.entries(names)) {
-      const file = `dist/_locales/${loc}/messages.json`;
+      const file = `${DIST}/_locales/${loc}/messages.json`;
       writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), ...msgs }, null, 2));
     }
   }
 }
-const extDefine = defines({
-  LENS_TARGET: "extension",
-  LENS_STORE: storeName,
-  ...(store ? { APP_CHECK_DEBUG_TOKEN: env.STORE_APP_CHECK_DEBUG_TOKEN } : {}),
-});
-if (store && !env.STORE_APP_CHECK_DEBUG_TOKEN) throw new Error("STORE_APP_CHECK_DEBUG_TOKEN missing in .env.local");
-// Extension's "Open a chapter" page: the web demo's reader, extension config.
-for (const f of ["library.html"]) cpSync(`src/${f}`, `dist/${f}`);
-cpSync("web/app.css", "dist/app.css");
-cpSync("bench/data", "dist/data", { recursive: true });
-cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/pdf.worker.min.mjs");
-cpSync("node_modules/node-unrar-js/esm/js/unrar.wasm", "dist/unrar.wasm");
+// Talks to Mangit's server only; no Firebase inside.
+const LOCAL = { MANGIT_API_BASE: process.env.MANGIT_API_BASE, MANGIT_SITE: process.env.MANGIT_SITE, MANGIT_EXTENSION_IDS: process.env.MANGIT_EXTENSION_IDS };
+const LIVE = { MANGIT_API_BASE: "", MANGIT_SITE: "", MANGIT_EXTENSION_IDS: "" };
+const NO_FIREBASE = Object.fromEntries(KEYS.map((k) => [k, ""]));
+const extDefine = defines({ ...NO_FIREBASE, LENS_TARGET: "extension", LENS_STORE: storeName, ...(store ? LIVE : LOCAL) });
+const mangitAlias = (where) => ({ ...common.alias, "mangit-store": `./src/lib/store${where}.js` });
 const builds = [
   {
     ...common,
-    entryPoints: { background: "src/background.js", sidepanel: "src/sidepanel.js", library: "src/web.js" },
-    outdir: "dist",
+    entryPoints: { background: "src/background.js", sidepanel: "src/sidepanel.js" },
+    outdir: DIST,
+    alias: mangitAlias("Extension"),
     format: "esm",
     splitting: true,
     chunkNames: "chunks/[name]-[hash]",
@@ -119,9 +119,9 @@ const builds = [
   },
   // Injected with chrome.scripting as a classic script, possibly more than
   // once per page: an IIFE keeps its top-level names private.
-  { ...common, entryPoints: { content: "src/content.js" }, outdir: "dist", format: "iife", define: extDefine, external: ["pinyin-pro"] },
+  { ...common, entryPoints: { content: "src/content.js" }, outdir: DIST, format: "iife", define: extDefine, external: ["pinyin-pro"] },
   // pinyin for the hover card, imported by the content script only on Chinese pages (web_accessible_resources).
-  { ...common, entryPoints: { pinyin: "src/pinyin.js" }, outdir: "dist", format: "esm" },
+  { ...common, entryPoints: { pinyin: "src/pinyin.js" }, outdir: DIST, format: "esm" },
 ];
 
 // ---- mangit.app/translate: Mangit's own server and Firebase project, App Check via reCAPTCHA Enterprise.
@@ -160,8 +160,8 @@ builds.push({
   format: "esm",
   splitting: true, // PDF/RAR/EPUB/export code loads only when used
   chunkNames: "chunks/[name]-[hash]",
-  alias: { ...common.alias, "feedback-store": "./src/lib/feedbackMangit.js" },
-  define: defines({ LENS_TARGET: "web", ...(prod ? { MANGIT_API_BASE: "" } : { MANGIT_RECAPTCHA_SITE_KEY: "", MANGIT_API_BASE: process.env.MANGIT_API_BASE }) }),
+  alias: mangitAlias("Web"),
+  define: defines({ LENS_TARGET: "web", ...(prod ? LIVE : { ...LOCAL, MANGIT_RECAPTCHA_SITE_KEY: "" }) }),
 });
 
 // ---- benchmark

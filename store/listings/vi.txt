@@ -1,37 +1,29 @@
-Đọc manga, manhwa và manhua bản raw bằng tiếng Việt (hoặc 13 ngôn ngữ khác) ngay trên trang bạn đang đọc. Mở bảng bên cạnh, nhấn Dịch, và chỉ khoảng hai giây sau bản dịch đã được chèn vào từng bong bóng thoại. Sau đó cứ cuộn tiếp: bong bóng mới sẽ tự được dịch.
+Đọc manga, manhwa và manhua bằng ngôn ngữ của bạn, ngay trên trang bạn đang mở. Nhấn vào biểu tượng Mangit: chữ gốc được xoá khỏi tranh và bản dịch được viết vào đúng chỗ đó.
 
-MIỄN PHÍ, KHÔNG CẦN TÀI KHOẢN, KHÔNG CẦN API KEY
-Cài đặt rồi nhấn Dịch. Không phải đăng ký, không phải dán gì cả.
+BẠN CÓ BAO NHIÊU TRANG
+Bạn bắt đầu với 40 trang, sau đó nhận 20 trang mỗi tuần. Không cần tài khoản. Cần thêm? Có gói trang và gói thuê bao. Dịch ngay trên máy tính của bạn thì không bị trừ trang.
 
-NHANH
-Mọi bong bóng được đọc cùng lúc, nên một trang đầy đủ thường chỉ mất 2 đến 4 giây ở chế độ Cloud.
-
-TỰ DỊCH KHI CUỘN
-Sau lần nhấn Dịch đầu tiên, bong bóng mới xuất hiện trên màn hình và các trang tiếp theo của cùng trang web sẽ tự được dịch. Bong bóng đã dịch được ghi nhớ, nên cuộn ngược lại hiện ra ngay.
-
-RIÊNG TƯ KHI BẠN MUỐN
-Chọn nơi AI chạy:
-• Trên máy: Gemini Nano, AI tích hợp trong Chrome, đọc mọi bong bóng ngay trên máy tính của bạn. Không gì rời khỏi máy.
-• Kết hợp: Gemini Nano đọc trước, chỉ những bong bóng khó (như tiếng Nhật viết dọc) mới gửi lên cloud.
-• Cloud: Gemini trên cloud đọc tất cả cùng lúc. Nhanh nhất và chạy trên mọi Chrome.
-Nếu không dùng được Gemini Nano, Mangit sẽ hỏi trước khi gửi bất cứ thứ gì lên cloud. Không bao giờ tự đổi mà không báo.
-
-Mangit chỉ xem trang sau khi bạn nhấn vào biểu tượng hoặc Alt+T, và chỉ xin quyền với trang bạn đang đọc, không bao giờ chạy ngầm.
+HAI CÁCH DỊCH
+• Mangit: vẽ lại cả trang trên máy chủ của chúng tôi, với 31 ngôn ngữ. Một trang thường mất chưa đến một phút.
+• On-device (trên máy của bạn): AI tích hợp trong Chrome đọc các bong bóng thoại. Trang truyện không rời khỏi máy và không tốn tiền. Cách này chỉ dịch sang tiếng Anh, Tây Ban Nha và Nhật, sai nhiều hơn, và cần máy tính mạnh còn trống khoảng 22 GB.
+Với On-device, không trang nào được gửi lên máy chủ nếu bạn không nhấn nút.
 
 LÀM RA ĐỂ ĐỌC
-• Trang tiếng Nhật, Hàn, Trung, chữ dọc và chữ ngang
-• Chữ được căn theo hình dạng từng bong bóng
-• Rê chuột lên bong bóng để xem chữ gốc và mô hình đã dịch
-• Tên nhân vật: đặt cách viết một lần, mọi trang đều dùng; có thể chia sẻ với người đọc khác của bộ truyện
-• Hiện bản gốc / xoá chỉ với một cú nhấp, phím tắt Alt+T
+• Trang tiếng Nhật, Hàn, Trung và cả webtoon dài
+• Trang mới được dịch trong lúc bạn đọc. Bạn có thể tắt.
+• Rê chuột lên bong bóng để xem chữ gốc, kèm pinyin với tiếng Trung
+• Viết tên nhân vật một lần, Mangit dùng cách viết đó ở mọi trang của bộ truyện
+• Xem trang gốc chỉ với một cú nhấp
+• Phím tắt: Alt+T
 
-CẢ CHƯƠNG CŨNG ĐƯỢC
-Mở tệp PDF, CBZ, CBR hoặc EPUB (hoặc một ảnh), dịch một trang hoặc cả chương, rồi tải bản dịch về dạng PNG, CBZ hoặc PDF. Tệp được đọc trong trình duyệt và không bao giờ bị tải lên.
+MANGIT THẤY NHỮNG GÌ
+Mangit chỉ xem trang khi bạn nhấn vào biểu tượng hoặc Alt+T, hoặc trên những trang web bạn đã cho phép. Mỗi lần chỉ xin quyền cho một trang web. Ở chế độ Mangit, trang truyện được gửi lên máy chủ để dịch. Chúng tôi không lưu trang hay chữ trên đó.
 
-MÃ NGUỒN MỞ
-Mã nguồn công khai tại github.com/mirzemehdi/mangit-web. Xây dựng bằng suy luận kết hợp của Firebase AI Logic.
+BẠN CÓ TỆP?
+Mở chương PDF, CBZ, CBR hoặc EPUB tại mangit.app/translate. Trang web và tiện ích dùng chung số trang còn lại của bạn.
 
 CÓ CẢ TRÊN ĐIỆN THOẠI
-Ứng dụng Mangit miễn phí cho iPhone và Android vẽ lại cả trang với hình đã được làm sạch: mangit.app
+Ứng dụng Mangit cho iPhone và Android: mangit.app
 
 Có câu hỏi hoặc lỗi? Dùng "Send us feedback" trong bảng bên cạnh. Chúng tôi đọc mọi tin nhắn.
+Mã nguồn của tiện ích được công khai: github.com/mirzemehdi/mangit-web

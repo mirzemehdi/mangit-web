@@ -1,7 +1,9 @@
-// On-device translation through Chrome's own model (the browser's LanguageModel), for mangit.app. It has the shape
+// On-device translation through Chrome's own model (the browser's LanguageModel), for mangit.app and the
+// extension. It has the shape
 // translateCanvas (pipeline.js) expects from a translator, and no way to reach a server.
 import { needsSecondOpinion } from "./secondOpinion.js";
 
+const MAX_NAMES = 40;
 const TIMEOUT_MS = 90_000; // the model sometimes never answers
 export const DEVICE_LANGUAGES = { English: "en", Spanish: "es", Japanese: "ja" };
 const NAMES = Object.fromEntries(Object.entries(DEVICE_LANGUAGES).map(([name, code]) => [code, name]));
@@ -15,11 +17,12 @@ const SCHEMA = {
   },
   required: ["original", "translation", "confident"],
 };
-const prompt = (target) =>
+const prompt = (target, names) =>
   [
     "This image is one speech bubble or caption cropped from a manga or comic page.",
     "Read all the text in it (it may be Japanese, Korean, Chinese, or another language; Japanese is often vertical, read top-to-bottom, right-to-left).",
     `Translate it into natural, conversational ${NAMES[target]} that fits a comic speech bubble. Keep it short. Keep sound effects as sound effects.`,
+    ...(names.length ? [`Write these names like this: ${names.map(([from, to]) => `${from} = ${to}`).join(", ")}.`] : []),
     "If there is no readable text, return empty strings and confident=false.",
     "Answer only with JSON matching the schema.",
   ].join("\n");
@@ -57,7 +60,7 @@ export class NanoTranslator {
     this.target = target;
   }
 
-  async translateBubble({ inlineData }, { target }) {
+  async translateBubble({ inlineData }, { target, glossary = {} }) {
     const started = performance.now();
     let answer = null;
     try {
@@ -66,7 +69,7 @@ export class NanoTranslator {
       const session = await this.session.clone(); // each bubble starts clean
       try {
         const text = await session.prompt(
-          [{ role: "user", content: [{ type: "text", value: prompt(target) }, { type: "image", value: image }] }],
+          [{ role: "user", content: [{ type: "text", value: prompt(target, Object.entries(glossary).slice(0, MAX_NAMES)) }, { type: "image", value: image }] }],
           { responseConstraint: SCHEMA, signal: AbortSignal.timeout(TIMEOUT_MS) },
         );
         answer = JSON.parse(text);

@@ -1,5 +1,5 @@
 // Draws translated bubbles into a layer that sits exactly over a page image.
-// Shared by the extension's content script and the web demo.
+// Shared by the extension's content script and mangit.app/translate.
 // Styles: src/overlay.css.
 
 const MIN_READABLE = 11; // px
@@ -140,7 +140,9 @@ function showCard(el) {
   if (!card.isConnected) document.body.appendChild(card);
   const r = el.getBoundingClientRect();
   const below = r.bottom + 8 + 140 < window.innerHeight;
-  card.style.left = `${Math.max(8, Math.min(window.innerWidth - 328, r.left)) + window.scrollX}px`;
+  card.style.left = "0"; // measured where nothing squeezes it
+  const room = document.documentElement.clientWidth - 8 - card.offsetWidth;
+  card.style.left = `${Math.max(8, Math.min(room, r.left)) + window.scrollX}px`;
   card.style.top = `${(below ? r.bottom + 8 : Math.max(8, r.top - 8 - card.offsetHeight)) + window.scrollY}px`;
   card.classList.add("mangit-lens-card-on");
 }

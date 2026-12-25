@@ -1,6 +1,6 @@
 # Reddit launch post
 
-Image to attach: `store/2-hover-original.png` (translated page + hover card), or `web/og.jpg`.
+Image to attach: `store/2-see-original.png` (translated page + hover card), or `web/og.jpg`.
 Flair: "Promotion" on r/mangapiracy. Post from your own account, answer comments for the first 2 hours.
 
 ## Main post (r/mangapiracy)

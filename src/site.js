@@ -1,35 +1,26 @@
 // The translator on mangit.app/translate. Two ways to translate, picked by the reader:
 //   Mangit     our server redraws the whole page; each finished page uses one of the reader's pages
 //   On-device  Chrome's own model reads the bubbles on this computer; costs nothing and sends nothing
-// On-device never turns into Mangit without a tap. The extension's "Open a file" page still uses web.js.
+// On-device never turns into Mangit without a tap. The extension's side panel (sidepanel.js) works the same way.
 
-import { newTally, translateCanvas } from "./lib/pipeline.js";
+import { ask, balanceLine, explainStop, LANGUAGES, plural, STARTING_PAGES, STOPS } from "./lib/dialogs.js";
+import { prepareDevice as prepareModel, readOnDevice } from "./lib/device.js";
+import { linkExtension } from "./lib/linkSite.js";
 import { refitLayer, renderBubbles, setShowPinyin, whenLetteringReady } from "./lib/overlay.js";
 import { ACCEPT, ChapterError, openChapter } from "./lib/chapter.js";
 import { cutTallPages } from "./lib/strips.js";
 import { DEVICE_LANGUAGES, NanoTranslator, whyNoDevice } from "./lib/nano.js";
 import { lastBalance, MangitError, quickRead, refreshBalance, translatePage, watchBalance } from "./lib/mangitApi.js";
-import { balanceLine, initShop, openShop, showShopRow } from "./lib/shop.js";
+import { initShop, openShop, showShopRow } from "./lib/shop.js";
 import { maybeAskForFeedback, noteRun, openFeedback } from "./lib/feedback.js";
 
-const LANGUAGES = [
-  "English", "Spanish", "French", "German", "Portuguese", "Portuguese (Brazil)", "Italian", "Indonesian", "Vietnamese",
-  "Turkish", "Arabic", "Russian", "Polish", "Dutch", "Thai", "Hindi", "Filipino (Tagalog)", "Malay", "Romanian",
-  "Ukrainian", "Czech", "Hungarian", "Greek", "Swedish", "Danish", "Norwegian", "Finnish", "Japanese", "Korean",
-  "Chinese (Simplified)", "Chinese (Traditional)",
-];
 // Our own drawings, one chapter per source language.
 const DEMO = {
   ja_school: "Japanese demo: Sakuragaoka Kendo Club",
   ko_office: "Korean demo: Monday Team Lead",
   zh_sect: "Chinese demo: Qingyun Sect",
 };
-const STARTING_PAGES = 40;
 const PAGES_AT_ONCE = 2;
-// The pipeline's settings that matter without a cloud.
-const DEVICE_CONFIG = { min_bubbles_for_device_path: 1 };
-// Reasons that stop a whole chapter, not only one page.
-const STOPS = new Set(["out_of_pages", "day_limit", "month_limit", "paused", "sign_in", "app_check", "origin", "offline", "network", "busy", "pass"]);
 
 const storage = {
   get: async (k) => JSON.parse(localStorage.getItem(k) ?? "null"),
@@ -46,7 +37,6 @@ const save = (k, v) => storage.set(k, v).catch(() => {});
 
 const $ = (id) => document.getElementById(id);
 const nano = new NanoTranslator();
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 let deviceState = "checking";
 let chapter = null; // { name, kind, pages }
@@ -188,32 +178,9 @@ const deviceOffered = () => deviceState !== "unavailable" && deviceState !== "ch
 
 /** Gets Chrome's model ready. False when the reader said no or it isn't ready yet. */
 async function prepareDevice(code) {
-  deviceState = await nano.state(code);
-  if (deviceState === "unavailable") {
-    await refreshDevice();
-    say("On-device translation isn't available in this browser right now.");
-    return false;
-  }
-  if (deviceState !== "available") {
-    const ok = await ask({
-      title: "Download Chrome's translator?",
-      body: "Chrome downloads its AI model once. It is a big file and needs about 22 GB of free disk space. After that, on-device translation works without the internet.",
-      actions: [{ id: "yes", label: "Download", primary: true }],
-      cancel: "Not now",
-    });
-    if (!ok) return false;
-  }
-  try {
-    say("Getting Chrome's translator ready…");
-    await nano.prepare(code, (p) => p < 1 && say(`Downloading Chrome's translator: ${Math.round(p * 100)}%`));
-  } catch (err) {
-    console.warn(err);
-    say("Chrome's translator isn't ready yet. Try again in a few minutes.");
-    return false;
-  } finally {
-    refreshDevice();
-  }
-  return true;
+  const state = await prepareModel(nano, code, { ask, say });
+  refreshDevice();
+  return state === "ready";
 }
 
 // ------------------------------------------------------------ chapters
@@ -325,7 +292,7 @@ async function run(pages, chosen = way()) {
   try {
     if (chosen === "device" && !(await prepareDevice(DEVICE_LANGUAGES[target]))) return;
     const progress = () =>
-      say(many ? `Translating: ${finished.length} of ${pages.length} pages done.` : chosen === "mangit" ? "Translating. This can take up to half a minute." : "Reading the page…");
+      say(many ? `Translating: ${finished.length} of ${pages.length} pages done.` : chosen === "mangit" ? "Translating. This can take up to a minute." : "Reading the page…");
     progress();
     // On a phone the page is below the buttons: bring it into view.
     if ($("stage").getBoundingClientRect().top > innerHeight * 0.8) $("stage").scrollIntoView({ block: "start" });
@@ -400,109 +367,23 @@ async function withMangit(i, target, quickFirst) {
 
 async function onDevice(i, target, onProgress) {
   const started = performance.now();
-  const bmp = await createImageBitmap(await pageBlob(i));
-  const canvas = new OffscreenCanvas(bmp.width, bmp.height);
-  canvas.getContext("2d").drawImage(bmp, 0, 0);
-  bmp.close();
-  nano.missed = 0;
-  let bubbles = [];
-  let missed = 0;
-  try {
-    bubbles = await translateCanvas(canvas, {
-      translator: nano,
-      config: DEVICE_CONFIG,
-      target: DEVICE_LANGUAGES[target],
-      route: "device",
-      deviceReady: true,
-      tally: newTally(),
-      onProgress: (text) => onProgress(text.replace(" on-device", "")),
-      onBubble: (_b, all) => i === index && renderBubbles($("layer"), all),
-    });
-    missed = nano.missed;
-  } catch (err) {
-    if (!/No speech bubbles/.test(err?.message)) throw err;
-    missed = 1; // the page may well have text the bubble finder can't see
-  }
+  const { bubbles, missed } = await readOnDevice(nano, await pageBlob(i), DEVICE_LANGUAGES[target], {
+    onProgress,
+    onBubble: (all) => i === index && renderBubbles($("layer"), all),
+  });
   return { way: "device", target, bubbles, missed, seconds: (performance.now() - started) / 1000 };
 }
 
 // ------------------------------------------------------------ pages used up, and other stops
 
-const dateOf = (ms) => new Date(ms).toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" });
-
 async function explain(reason) {
-  const b = lastBalance();
-  const firstOfMonth = new Date();
-  firstOfMonth.setUTCMonth(firstOfMonth.getUTCMonth() + 1, 1);
-  const texts = {
-    out_of_pages: ["You used all your pages", b ? `You get ${b.weekly_pages} more on ${dateOf(b.next_refill_at)}.` : "You get more every week."],
-    day_limit: ["That's all for today", "Many people are reading today, and the website reached its daily limit. It opens again tomorrow."],
-    month_limit: ["Closed until next month", `The website reached its limit for this month. It opens again on ${dateOf(firstOfMonth.getTime())}.`],
-    paused: ["Taking a short break", "Mangit translation on the website is off right now. Please try again later."],
-    sign_in: ["Too many new readers here", "Several people on your network started today. You can start tomorrow."],
-  };
-  const says = {
-    app_check: "We couldn't check your browser. Turn off your ad blocker for this page, reload and try again.",
-    offline: "You're offline. Connect to the internet and try again.",
-    network: "The connection was lost. Try again.",
-    busy: "Many people are translating right now. Try again in a minute.",
-  };
-  if (!texts[reason]) return say(says[reason] ?? "Something went wrong. Reload the page and try again.");
-  const [title, body] = texts[reason];
-  say(`${title}. ${body}`);
-  const device = deviceOffered();
-  const buy = b?.can_buy && ["out_of_pages", "day_limit", "month_limit"].includes(reason); // bought pages still work then
-  const now = [buy && "get more pages", device && "use On-device in this browser"].filter(Boolean);
-  const keepReading = [...now, "get the Mangit app on your phone"].join(", ").replace(/, ([^,]*)$/, now.length > 1 ? ", or $1" : " or $1");
-  const choice = await ask({
-    title,
-    body: `${body} Want to keep reading now? ${keepReading[0].toUpperCase()}${keepReading.slice(1)}.`,
-    stores: true,
-    actions: [
-      ...(device ? [{ id: "device", label: "Use On-device", primary: !buy }] : []),
-      ...(buy ? [{ id: "buy", label: "Get more pages", primary: true }] : []),
-    ],
-    cancel: "I'll wait",
-  });
+  const choice = await explainStop(reason, { b: lastBalance(), device: deviceOffered(), say });
   if (choice === "buy") return openShop();
   if (choice !== "device") return;
   ways.find((w) => w.value === "device").checked = true;
   save("mangit.way", "device");
   showWay();
   say("On-device is on. Press Translate page.");
-}
-
-function ask({ title, body, actions, cancel, stores = false }) {
-  return new Promise((resolve) => {
-    const dlg = document.createElement("dialog");
-    dlg.className = "lens-dialog";
-    dlg.setAttribute("aria-labelledby", "lens-dialog-title");
-    dlg.innerHTML = `
-      <h2 id="lens-dialog-title"></h2>
-      <p></p>
-      ${stores ? `<div class="lens-dialog-stores">
-        <a target="_blank" rel="noopener" href="https://apps.apple.com/app/mangit/id6756326988?pt=126724485&amp;ct=web_limit&amp;mt=8"><img src="icons/store-apple.svg" alt="Download Mangit on the App Store" /></a>
-        <a target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.measify.mangit&amp;referrer=utm_source%3Dweb_limit%26utm_medium%3Dweb%26utm_campaign%3Dmangit_web"><img src="icons/store-google.png" alt="Get Mangit on Google Play" /></a>
-      </div>` : ""}
-      <div class="lens-dialog-actions"></div>`;
-    dlg.querySelector("h2").textContent = title;
-    dlg.querySelector("p").textContent = body;
-    const finish = (id) => {
-      dlg.remove();
-      resolve(id);
-    };
-    for (const a of [...actions, { id: null, label: cancel }]) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = a.label;
-      b.className = a.primary ? "lens-dialog-primary" : "lens-dialog-secondary";
-      b.addEventListener("click", () => finish(a.id));
-      dlg.querySelector(".lens-dialog-actions").append(b);
-    }
-    dlg.addEventListener("cancel", () => finish(null));
-    document.body.append(dlg);
-    dlg.showModal();
-  });
 }
 
 // ------------------------------------------------------------ download
@@ -547,7 +428,7 @@ async function downloadChapter(kind) {
 function showBalance(b) {
   $("pages-left").textContent = b ? b.pages_left.toLocaleString("en") : STARTING_PAGES;
   $("pages-word").textContent = b?.pages_left === 1 ? "page left" : "pages left";
-  $("refill").textContent = b ? balanceLine(b, dateOf) : "Then 20 new pages every week";
+  $("refill").textContent = b ? balanceLine(b) : "Then 20 new pages every week";
   showShopRow(b, way() === "mangit");
 }
 
@@ -596,9 +477,9 @@ function say(text) {
 
 watchBalance(showBalance);
 showBalance(lastBalance());
-refreshBalance().catch(() => {});
+const linked = linkExtension().then(refreshBalance).catch(() => {});
 showNotice();
 showWay();
 refreshDevice();
 setChapter(demoChapter("ja_school"));
-initShop({ ask, say, keepOpen: () => chapter.kind !== "demo" });
+initShop({ ask, say, keepOpen: () => chapter.kind !== "demo", linked });

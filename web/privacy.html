@@ -34,13 +34,12 @@
     </header>
     <main class="wrap legal">
       <h1>Privacy: Mangit Web and Mangit for Chrome</h1>
-      <p class="updated">Updated December 25, 2026. The first part is about the web translator at mangit.app/translate. The second part is about the "Mangit: Manga Translator for Chrome" extension, which works in a different way. The Mangit mobile app has <a href="https://mangit.app/privacy-policy">its own privacy policy</a>.</p>
+      <p class="updated">Updated December 25, 2026. The first part is about the web translator at mangit.app/translate. The second part is about the "Mangit: Manga Translator for Chrome" extension, version 0.3 and newer. Versions before 0.3 are covered in their own part. The Mangit mobile app has <a href="https://mangit.app/privacy-policy">its own privacy policy</a>.</p>
 
       <h2>In short</h2>
       <ul>
         <li>On-device translation keeps the page on your computer. Nothing about it is sent anywhere.</li>
-        <li>Mangit translation on the website sends the page you translate to our server. We don't keep the page or its text.</li>
-        <li>The extension never sends whole pages. In its Hybrid and Cloud modes it sends small pictures of speech bubbles to Google's Gemini.</li>
+        <li>Mangit translation, on the website and in the extension, sends the page you translate to our server. We don't keep the page or its text.</li>
         <li>You don't need an account. If you buy pages, Stripe takes the payment and we keep the email you paid with. We don't collect your browsing history.</li>
         <li>We don't sell data and we don't show ads.</li>
       </ul>
@@ -63,22 +62,28 @@
       </ul>
 
       <h2>The Chrome extension</h2>
-      <h3>What happens on your computer</h3>
-      <p>When you press Translate, the extension takes a picture of the visible tab to find the manga page and its speech bubbles. Files you open are read in your browser. This happens on your computer. In On-device mode, Gemini Nano, the AI built into Chrome, reads and translates each bubble there too, and nothing is sent.</p>
-      <h3>What is sent</h3>
-      <p>In Hybrid mode, bubbles that are hard to read, such as vertical Japanese, are sent to Google's Gemini. In Cloud mode, every bubble is. What is sent is a small picture of a speech bubble, the language you picked and any character names you added. We don't store these pictures or their text. Google handles them under the <a href="https://firebase.google.com/terms/data-processing-terms">Firebase data processing terms</a>. If Gemini Nano is not available, the extension asks before it sends anything.</p>
+      <h3>When it looks at a page</h3>
+      <p>The extension looks at a website only when you click its icon or press Alt+T, or on websites you allowed. It then finds the manga pictures on that page. With "Translate as I read" on, it also translates new pages as you reach them, but only on websites where you translated before. You can turn this off in the side panel.</p>
+      <h3>Translating with Mangit</h3>
+      <p>Each page you translate is sent to our server with the language you picked and the character names you wrote for that series. From there it works the same way as on the website: AI companies we use read and translate the text, the finished page comes back to you, and we don't keep the page or its text. If a website does not let the extension read a picture, it takes a picture of your screen that shows only the manga page. We don't send or store the address or the title of the website.</p>
+      <h3>Translating on your device</h3>
+      <p>With On-device, the AI built into Chrome reads and translates the page on your computer. The page is not sent. It goes to our server only if you press the button that offers it.</p>
       <h3>What we store</h3>
       <ul>
-        <li><b>On your device:</b> your mode, language and character names.</li>
-        <li><b>Shared character names:</b> if "Share names with other readers of this series" is on, names you add are saved under the name of the series, so other readers get the same spelling. They are not linked to you. You can turn sharing off at any time.</li>
-        <li><b>Usage counts:</b> after each translation we save the mode, the number of pages and bubbles, how they were read and how long it took, with a random number for your browser. No pictures, text, page addresses or titles. These are added into daily totals within about 15 minutes and then deleted.</li>
-        <li><b>Feedback you send:</b> your message, the kind of feedback, your rating, and your email only if you type it in. Unless you untick the box, we also add details about your last translation. We never add the page, its text or its address.</li>
+        <li><b>On your device:</b> your settings, the character names you wrote, the websites where you translated or said no to access, and the pass that lets the extension know how many pages you have left. If you open mangit.app/translate in the same browser, the website and the extension share this pass, so you have one page count.</li>
+        <li><b>On our server:</b> your page count, the short record of each page you translate and the protection from abuse, the same as for the website above.</li>
+        <li><b>Feedback you send:</b> the same as for the website. If you remove the extension, Chrome opens a page where you can tell us why. Nothing is sent unless you write something.</li>
       </ul>
+      <p>The extension does not take payments. Its buttons for pages and plans open mangit.app.</p>
+
+      <h2>Extension versions before 0.3</h2>
+      <p>These versions work in a different way until Chrome updates them. On-device keeps everything on your computer. In Hybrid and Cloud mode, small pictures of speech bubbles, the language and your character names are sent to Google's Gemini under the <a href="https://firebase.google.com/terms/data-processing-terms">Firebase data processing terms</a>. We don't store the pictures or their text. Names you chose to share are saved under the name of the series and are not linked to you. After each translation we save the mode, the number of pages and bubbles and how long it took, with a random number for your browser. These are added into daily totals within about 15 minutes and then deleted.</p>
 
       <h2>Services we use</h2>
       <ul>
-        <li><b>Website:</b> Google Cloud and Firebase run our server and store the page counts. Google reCAPTCHA Enterprise and Firebase App Check help tell people from scripts. Our page translator runs on a server we rent from Hetzner, and the quick first reading runs on Modal. fal.ai and the AI companies it works with, such as OpenAI and Google, read and translate the text. Stripe takes payments and Resend sends our emails. Cloudflare Web Analytics counts visits without cookies.</li>
-        <li><b>Extension:</b> Google Firebase, with Gemini for reading and translating bubbles.</li>
+        <li><b>Website and extension:</b> Google Cloud and Firebase run our server and store the page counts. Our page translator runs on a server we rent from Hetzner, and the quick first reading runs on Modal. fal.ai and the AI companies it works with, such as OpenAI and Google, read and translate the text.</li>
+        <li><b>Website only:</b> Google reCAPTCHA Enterprise and Firebase App Check help tell people from scripts. Stripe takes payments and Resend sends our emails. Cloudflare Web Analytics counts visits without cookies.</li>
+        <li><b>Extension versions before 0.3:</b> Google Firebase, with Gemini for reading and translating bubbles.</li>
       </ul>
 
       <h2>Chrome Web Store user data policy</h2>
@@ -87,13 +92,13 @@
       <h2>Permissions the extension asks for</h2>
       <ul>
         <li><b>Access to the current tab (activeTab):</b> when you click the Mangit icon or press Alt+T, Chrome lets Mangit see that tab so it can find the manga images and draw the translation over them.</li>
-        <li><b>Optional, "Allow on this site":</b> only if you choose it, so next chapters on the same site and auto-translate work without clicking the icon again. Only that one site is allowed; Mangit never asks for access to all websites. Even then, Mangit only reads a page when you translate it or, with auto-translate on, when you scroll a page you already translated. You can remove access any time in Chrome's extension settings.</li>
+        <li><b>Optional, "Allow on this site":</b> only if you choose it, so the next chapters on the same site work without clicking the icon again. Only that one site is allowed; Mangit never asks for access to all websites. Even then, Mangit only reads a page when you translate it or, with "Translate as I read" on, when you reach new pages there. You can remove access any time in Chrome's extension settings.</li>
         <li><b>Side panel:</b> to show the translator next to the page.</li>
         <li><b>Storage:</b> to remember your settings and character names on your device.</li>
       </ul>
 
       <h2>Your choices</h2>
-      <p>Pick On-device to keep every page on your computer. On the website, clear the site data in your browser to remove what is saved there. In the extension, you can turn off name sharing in the side panel, and removing the extension deletes its local data. For questions, or to ask us to delete something, email <a href="mailto:team@measify.com">team@measify.com</a>.</p>
+      <p>Pick On-device to keep every page on your computer. On the website, clear the site data in your browser to remove what is saved there. Removing the extension deletes what it saved on your device. For questions, or to ask us to delete something, email <a href="mailto:team@measify.com">team@measify.com</a>.</p>
 
       <h2>Who we are</h2>
       <p>Mangit Web and Mangit for Chrome are made by Measify Kft, the team behind <a href="https://mangit.app/">Mangit</a>. The source code is public at <a href="https://github.com/mirzemehdi/mangit-web">github.com/mirzemehdi/mangit-web</a>.</p>

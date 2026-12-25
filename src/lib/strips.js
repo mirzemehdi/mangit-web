@@ -1,8 +1,8 @@
 // A webtoon episode is often one very tall image. Translated whole it would shrink to a thin, blurry page, so it is
 // cut into pages first, at blank rows between panels. Same numbers as the phone app (WebtoonStitcher.kt).
-const TARGET_RATIO = 2.4;
+export const TARGET_RATIO = 2.4;
 const MIN_RATIO = 1.2;
-const MAX_RATIO = 3.2;
+export const MAX_RATIO = 3.2;
 const ROW_STEP = 4;
 const PIXEL_STEP = 3;
 const FLAT_TOLERANCE = 24;
@@ -19,7 +19,9 @@ async function parts(page) {
   const blob = await page.load();
   const { width, height } = await sizeOf(blob);
   if (!width || height <= width * MAX_RATIO) return [page];
-  const rows = cutRows(await createImageBitmap(blob));
+  const bmp = await createImageBitmap(blob);
+  const rows = cutRows(bmp);
+  bmp.close();
   return rows.slice(1).map((end, i) => ({
     name: `${page.name} ${i + 1}`,
     load: async () => {
@@ -45,9 +47,9 @@ function sizeOf(blob) {
   });
 }
 
-/** [0, end of part 1, ..., height] */
-function cutRows(bmp) {
-  const { width, height } = bmp;
+/** [0, end of part 1, ..., height] of an ImageBitmap or canvas. */
+export function cutRows(picture) {
+  const { width, height } = picture;
   const max = Math.floor(width * MAX_RATIO);
   const min = Math.floor(width * MIN_RATIO);
   const target = Math.floor(width * TARGET_RATIO);
@@ -55,7 +57,7 @@ function cutRows(bmp) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const rows = [0];
   for (let top = 0; height - top > max; top = rows.at(-1)) {
-    ctx.drawImage(bmp, 0, -top);
+    ctx.drawImage(picture, 0, -top);
     const { data } = ctx.getImageData(0, 0, width, max);
     let best = max;
     for (let row = min; row < max; row += ROW_STEP) {
@@ -63,8 +65,15 @@ function cutRows(bmp) {
     }
     rows.push(top + best);
   }
-  bmp.close();
   return [...rows, height];
+}
+
+/** Nothing is drawn across the first or last row of a picture. */
+export function flatEdge(picture, last) {
+  const { width, height } = picture;
+  const ctx = new OffscreenCanvas(width, 1).getContext("2d");
+  ctx.drawImage(picture, 0, last ? 1 - height : 0);
+  return isFlat(ctx.getImageData(0, 0, width, 1).data, 0, width);
 }
 
 function isFlat(data, row, width) {

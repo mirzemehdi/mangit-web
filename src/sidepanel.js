@@ -1,724 +1,663 @@
-import { loadConfig, refreshConfig } from "./lib/firebase.js";
-import { limitText, resolveRoute, showLimitDialog, storageFor } from "./lib/routeDialog.js";
-import { recordUsage } from "./lib/usage.js";
+// The extension's side panel. Two ways to translate, picked by the reader, the same as on mangit.app/translate:
+//   Mangit     our server redraws the whole page; each finished page uses one of the reader's pages
+//   On-device  Chrome's own model reads the bubbles on this computer; costs nothing and sends nothing
+// On-device never turns into Mangit without a tap. content.js finds the pictures on the website and draws the
+// finished pages; this file decides what to translate, asks for it once and remembers the answers.
+import { ask, balanceLine, explainStop, LANGUAGES, plural, STARTING_PAGES, STOPS } from "./lib/dialogs.js";
+import { prepareDevice, readOnDevice } from "./lib/device.js";
+import { DEVICE_LANGUAGES, NanoTranslator, whyNoDevice } from "./lib/nano.js";
+import { current, fetchBalance, lastBalance, MangitError, quickRead, translatePage, watchBalance } from "./lib/mangitApi.js";
+import { bubblesOn, pagesInView } from "./lib/pages.js";
+import { seriesFromTitle, seriesKey } from "./lib/series.js";
 import { maybeAskForFeedback, maybeAskForRating, noteRun, openFeedback } from "./lib/feedback.js";
 
-const storage = storageFor("extension");
-import {
-  HybridTranslator,
-  TARGET_LANGUAGES,
-  languageName,
-} from "./lib/translator.js";
-import { crop, dataUrlToBitmap } from "./lib/imaging.js";
-import { newTally, translateCanvas } from "./lib/pipeline.js";
-import { loadShared, seriesFromTitle, seriesKey, shareEntry } from "./lib/sharedGlossary.js";
+const SITE = process.env.MANGIT_SITE || "https://mangit.app/translate/";
+const AT_ONCE = { mangit: 2, device: 1 };
+const MAX_PAGES_PER_LOOK = 6;
+const AUTO_MIN_WIDTH = 400; // px on screen; by itself Mangit only translates big pictures
+const CAPTURE_GAP_MS = 550; // Chrome allows two photos of the screen per second
+const KEEP_PICTURES = 40;
+const KEEP_ANSWERS = 30;
+const MAX_NAMES = 60;
 
+const local = {
+  get: async (k) => (await chrome.storage.local.get(k))[k],
+  set: (k, v) => chrome.storage.local.set({ [k]: v }),
+};
 const $ = (id) => document.getElementById(id);
+const nano = new NanoTranslator();
+const ways = [...document.querySelectorAll("input[name=way]")];
+const way = () => ways.find((w) => w.checked).value;
+const say = (text) => ($("status").textContent = text);
 
-// Feedback works from the first moment, before the translator is set up.
-for (const b of document.querySelectorAll("[data-feedback]")) {
-  b.addEventListener("click", () => openFeedback({ storage }));
-}
-const ui = {
-  access: $("access"),
-  auto: $("auto"),
-  status: $("device-status"),
-  translate: $("translate"),
-  progress: $("progress"),
-  meter: $("meter-fill"),
-  routeHelp: $("route-help"),
-  target: $("target"),
-  bubbles: $("stat-bubbles"),
-  device: $("stat-device"),
-  cloud: $("stat-cloud"),
-  time: $("stat-time"),
-  note: $("stat-note"),
-  privacy: $("stat-privacy"),
-  setup: $("setup"),
-  setupGo: $("setup-go"),
-  setupSkip: $("setup-skip"),
-  setupFill: $("setup-fill"),
-  setupStatus: $("setup-status"),
-  toggle: $("toggle"),
-  clear: $("clear"),
-  series: $("series"),
-  gShare: $("g-share"),
-  glossaryList: $("glossary-list"),
-  glossaryForm: $("glossary-form"),
-  gSrc: $("g-src"),
-  gDst: $("g-dst"),
-};
-
-const ROUTE_HELP = {
-  auto: "Gemini Nano reads each bubble on your computer. Only bubbles it's unsure about, or pages it can't parse, go to the cloud.",
-  device: "Everything stays on your computer. Works offline. Needs Gemini Nano (desktop Chrome).",
-  cloud: "Gemini in the cloud reads every bubble at once. Fastest, and best for colour webtoons and unusual layouts.",
-};
-
-
-let config;
-let translator;
 let deviceState = "checking";
-let busy = false;
-let autoPending = false; // an auto run asked for while another run was busy
+let names = {}; // the reader's own, for the series in the open tab
+let series = "";
+let halted = null; // why nothing more is translated by itself until the reader asks again
 const autoSites = new Set(); // sites the reader translated by hand
 const originByTab = new Map(); // last site seen in each tab, to ask for just that site
-let lastOrigin = ""; // site of the page translated most recently
-let glossary = {}; // merged: shared entries, then the reader's own on top
-let mine = {};
-let shared = {};
-let seriesName = "";
 
-const ready = init();
+class ReaderError extends Error {} // the message is for the reader
+class AccessError extends Error {}
+class GoneError extends Error {} // the picture or the tab changed meanwhile
 
-async function init() {
-  for (const code of TARGET_LANGUAGES) {
-    ui.target.add(new Option(languageName(code), code));
-  }
-  const saved = await chrome.storage.local.get(["route", "target"]);
-  ui.target.value = saved.target ?? "en";
-  setRoute(saved.route ?? "auto");
+for (const b of document.querySelectorAll("[data-feedback]")) b.addEventListener("click", () => openFeedback({ storage: local }));
 
-  ui.target.addEventListener("change", () => {
-    chrome.storage.local.set({ target: ui.target.value });
-    updateRouteHelp();
-  });
-  for (const r of document.querySelectorAll('input[name="route"]')) {
-    r.addEventListener("change", () => {
-      chrome.storage.local.set({ route: route() });
-      updateRouteHelp();
-    });
-  }
-  ui.translate.addEventListener("click", () => translateVisible());
+// ---------------------------------------------------------------- the tab
 
-  // Auto-translate: on by default. Scrolling translates new bubbles on a page
-  // the reader already translated; with all-sites access, the next pages of
-  // the same site translate as they load.
-  const session = await chrome.storage.session.get("originByTab").catch(() => ({}));
-  for (const [id, o] of Object.entries(session.originByTab ?? {})) originByTab.set(Number(id), o);
-  const stored = await chrome.storage.local.get(["autoTranslate", "autoSites"]);
-  ui.auto.checked = stored.autoTranslate !== false;
-  for (const h of stored.autoSites ?? []) autoSites.add(h);
-  const pinyinBox = $("pinyin");
-  pinyinBox.checked = (await chrome.storage.local.get("showPinyin")).showPinyin !== false;
-  pinyinBox.addEventListener("change", () => chrome.storage.local.set({ showPinyin: pinyinBox.checked }));
-  ui.auto.addEventListener("change", () => {
-    chrome.storage.local.set({ autoTranslate: ui.auto.checked });
-    if (ui.auto.checked) {
-      // Ask now, from the click, for the site being read, so its next
-      // chapters translate without a prompt. Only that site.
-      if (lastOrigin) chrome.permissions.request({ origins: [`${lastOrigin}/*`] }).catch(() => false);
-      say("Auto-translate is on. Scroll and new bubbles translate by themselves.");
-    } else say("Auto-translate is off.");
-  });
-  chrome.runtime.onMessage.addListener(async (msg, sender) => {
-    if (msg?.type !== "lens/scrolled" || !ui.auto.checked) return;
-    const tab = await activeTab();
-    if (sender.tab?.id === tab?.id) translateVisible({ auto: true });
-  });
-  chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-    if (info.status !== "complete" || !ui.auto.checked || !tab.active || !tab.url) return;
-    const active = await activeTab();
-    if (active?.id !== tabId) return;
-    let host = "";
-    try {
-      host = new URL(tab.url).hostname;
-    } catch {}
-    if (!autoSites.has(host)) return;
-    setTimeout(() => translateVisible({ auto: true }), 1200); // let images load
-  });
-  // permissions.request must be called straight from the click (a user gesture).
-  const afterGrant = (granted, again) => {
-    if (!granted) return say("No problem. Click the Mangit icon or press Alt+T on a page, then Translate.");
-    ui.access.hidden = true;
-    loadGlossary();
-    if (again) translateVisible();
-    else say("Done. Next chapters on this site translate as you read.");
-  };
-  $("access-allow").addEventListener("click", () => {
-    const { origin, mode } = ui.access.dataset;
-    if (!origin) return;
-    chrome.permissions.request({ origins: [`${origin}/*`] }).then((g) => afterGrant(g, mode === "needed"));
-  });
-  $("access-close").addEventListener("click", () => {
-    const { origin, mode } = ui.access.dataset;
-    if (mode === "offer" && origin) chrome.storage.local.set({ [`accessDeclined:${origin}`]: true });
-    ui.access.hidden = true;
-  });
-  ui.toggle.addEventListener("click", toggleOriginal);
-  ui.clear.addEventListener("click", clearPage);
-  document.getElementById("open-file").addEventListener("click", () =>
-    chrome.tabs.create({ url: chrome.runtime.getURL("library.html") }),
-  );
-  ui.glossaryForm.addEventListener("submit", addGlossaryEntry);
-  ui.setupGo.addEventListener("click", setUpDevice);
-  ui.setupSkip.addEventListener("click", () => {
-    chrome.storage.local.set({ setupDismissed: true });
-    ui.setup.hidden = true;
-  });
-  // Toolbar icon or Alt+T: translate right away (the click also gave access).
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg?.type !== "lens/translate-shortcut") return;
-    chrome.storage.session.remove("translateRequest").catch(() => {});
-    translateVisible();
-  });
-  chrome.storage.session.get("translateRequest").then(({ translateRequest: r }) => {
-    if (!r || Date.now() - r.at > 10000) return;
-    chrome.storage.session.remove("translateRequest").catch(() => {});
-    translateVisible();
-  });
-  chrome.tabs.onActivated.addListener(() => loadGlossary());
-  chrome.tabs.onUpdated.addListener((_id, info) => (info.url || info.title) && loadGlossary());
-  ui.series.addEventListener("change", () => loadGlossary(ui.series.value.trim()));
-  const { shareNames } = await chrome.storage.local.get("shareNames");
-  ui.gShare.checked = shareNames !== false;
-  ui.gShare.addEventListener("change", () => chrome.storage.local.set({ shareNames: ui.gShare.checked }));
-
-  // Device state doesn't depend on config; show it before the config fetch.
-  await refreshDeviceState();
-  config = await loadConfig();
-  translator = new HybridTranslator(config);
-  updateRouteHelp();
-  await loadGlossary();
-  const { setupDismissed } = await chrome.storage.local.get("setupDismissed");
-  ui.setup.hidden = setupDismissed || !["downloadable", "downloading"].includes(deviceState);
-}
-
-// First run: one click downloads Gemini Nano (a user gesture is required).
-async function setUpDevice() {
-  ui.setupGo.disabled = true;
-  ui.setupStatus.textContent = "Starting the download…";
-  try {
-    await translator.prepareDevice("en", (p) => {
-      ui.setupFill.style.width = `${Math.round(p * 100)}%`;
-      ui.setupStatus.textContent = `Downloading Gemini Nano… ${Math.round(p * 100)}%. You can translate in the cloud meanwhile.`;
-      setDeviceState("downloading", `Nano ${Math.round(p * 100)}%`);
-    });
-    await refreshDeviceState();
-    if (deviceState === "available") {
-      ui.setupStatus.textContent = "Ready. Bubbles are now read on your computer.";
-      setTimeout(() => (ui.setup.hidden = true), 2500);
-    } else {
-      ui.setupStatus.textContent = "Chrome is still preparing the model. It will switch on by itself.";
-    }
-  } catch (err) {
-    console.warn(err);
-    ui.setupStatus.textContent = "Gemini Nano isn't supported on this computer. Translations will use the cloud.";
-  } finally {
-    ui.setupGo.disabled = false;
-  }
-}
-
-function route() {
-  return document.querySelector('input[name="route"]:checked').value;
-}
-
-function setRoute(value) {
-  const input = document.querySelector(`input[name="route"][value="${value}"]`);
-  if (input) input.checked = true;
-  updateRouteHelp();
-}
-
-function updateRouteHelp() {
-  let text = ROUTE_HELP[route()];
-  if (route() !== "cloud" && translator && !translator.canRunOnDevice(ui.target.value)) {
-    text = `Gemini Nano can't write ${languageName(ui.target.value)} yet, so this language uses the cloud.`;
-  }
-  ui.routeHelp.textContent = text;
-}
-
-// ---------------------------------------------------------------- device
-
-async function refreshDeviceState() {
-  if (!("LanguageModel" in self)) {
-    setDeviceState("unavailable", "Cloud only");
-    return;
-  }
-  try {
-    const availability = await LanguageModel.availability({
-      expectedInputs: [{ type: "image" }, { type: "text", languages: ["en", "ja"] }],
-      expectedOutputs: [{ type: "text", languages: ["en"] }],
-    });
-    const labels = {
-      available: "Nano ready",
-      downloadable: "Nano not downloaded",
-      downloading: "Nano downloading…",
-      unavailable: "Cloud only",
-    };
-    setDeviceState(availability, labels[availability] ?? availability);
-  } catch {
-    setDeviceState("unavailable", "Cloud only");
-  }
-}
-
-function setDeviceState(state, label) {
-  deviceState = state;
-  ui.status.dataset.state = state;
-  ui.status.textContent = label;
-  ui.status.title =
-    state === "unavailable"
-      ? "Gemini Nano isn't available in this Chrome. Cloud mode works; other modes will ask first."
-      : "";
-}
-
-// Never switch to the cloud behind the reader's back: if Gemini Nano can't run
-// for the chosen mode, ask first (routeDialog.js). Returns the route or null.
-async function decideRoute(auto) {
-  await refreshDeviceState();
-  await refreshConfig(config);
-  const target = ui.target.value;
-  const cloudBlocked = translator.cloudBlocked();
-  // Scrolling must not open the limit popup again and again; a click does.
-  if (auto && cloudBlocked && (route() === "cloud" || deviceState !== "available" || !translator.canRunOnDevice(target))) {
-    say(limitText(cloudBlocked));
-    return null;
-  }
-  const choice = await resolveRoute({
-    route: route(),
-    deviceState,
-    nanoCanWrite: translator.canRunOnDevice(target),
-    languageLabel: languageName(target),
-    storage,
-    cloudBlocked,
-  });
-  if (!choice) {
-    say(cloudBlocked ? limitText(cloudBlocked) : "Cancelled. Nothing was sent.");
-    return null;
-  }
-  if (choice.download) {
-    say("Downloading Gemini Nano once. This can take a few minutes.");
-    try {
-      await translator.prepareDevice(target, (p) => setDeviceState("downloading", `Nano ${Math.round(p * 100)}%`));
-    } catch (err) {
-      console.warn(err);
-    }
-    await refreshDeviceState();
-    if (deviceState !== "available") {
-      say("Gemini Nano is still getting ready. Try again in a minute.");
-      return null;
-    }
-    return choice.route ?? route();
-  }
-  if (choice.route === "cloud" && route() !== "cloud") say("Translating in the cloud this time, as you chose.");
-  return choice.route;
-}
-
-// ---------------------------------------------------------------- pipeline
-
-// The tab the side panel works on. Automated tests open the panel as a page
-// and pass the target with ?tab=<id>.
-const pinnedTabId = Number(new URLSearchParams(location.search).get("tab")) || null;
-
+// Automated tests open the panel as a page and pass the tab with ?tab=<id>.
+const pinnedTab = Number(new URLSearchParams(location.search).get("tab")) || null;
 async function activeTab() {
-  if (pinnedTabId) return chrome.tabs.get(pinnedTabId);
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab;
+  if (pinnedTab) return chrome.tabs.get(pinnedTab);
+  return (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
 }
 
-async function sendToTab(tabId, message) {
-  return chrome.tabs.sendMessage(tabId, message);
+const send = (tabId, type, data = {}) =>
+  chrome.tabs.sendMessage(tabId, { type, ...data }).catch(() => {
+    throw new GoneError(type);
+  });
+
+const noAccess = (err) => /cannot access|permission|activeTab|host|<all_urls>|not allowed/i.test(String(err?.message ?? err));
+
+async function inject(tabId) {
+  try {
+    await chrome.scripting.insertCSS({ target: { tabId }, files: ["overlay.css"] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+  } catch (err) {
+    throw noAccess(err) ? new AccessError() : err;
+  }
 }
 
-async function injectContentScript(tabId) {
-  await chrome.scripting.insertCSS({ target: { tabId }, files: ["overlay.css"] });
-  await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+/** A Map that forgets what was used longest ago. */
+function remember(map, key, value, max) {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > max) map.delete(map.keys().next().value);
+  return value;
 }
 
-async function translateVisible({ auto = false } = {}) {
-  if (busy) {
-    if (auto) autoPending = true;
+const pictures = new Map(); // address -> Promise of { blob, bmp, width, height } (no blob: it can only be seen)
+/** [whole]: if it can only be seen, photograph all of it. */
+async function readPicture(tab, image, whole) {
+  const picture = await openPicture(tab, image);
+  if (picture.bmp || !whole) return picture;
+  const seen = photograph(tab, image, 0, picture.height).then(async (blob) => ({ blob, bmp: await createImageBitmap(blob) }));
+  seen.catch(() => pictures.delete(image.key));
+  return remember(pictures, image.key, seen, KEEP_PICTURES);
+}
+function openPicture(tab, { id, key }) {
+  if (pictures.has(key)) return remember(pictures, key, pictures.get(key), KEEP_PICTURES);
+  const reading = (async () => {
+    const got = await send(tab.id, "lens/read", { id, key });
+    if (!got || got.gone) throw new GoneError("picture");
+    const { width, height, data } = got;
+    if (!data) return { width, height };
+    const blob = await (await fetch(data)).blob();
+    const bmp = await createImageBitmap(blob).catch(() => null);
+    return bmp ? { blob, bmp, width: bmp.width, height: bmp.height } : { width, height };
+  })();
+  reading.catch(() => pictures.delete(key));
+  return remember(pictures, key, reading, KEEP_PICTURES);
+}
+
+// Some sites don't let their pictures be read. Then the picture is shown alone on the screen for a moment and
+// photographed, one photo at a time.
+let camera = Promise.resolve();
+let lastPhoto = 0;
+function photograph(tab, image, y0, y1) {
+  const photo = camera.then(async () => {
+    let canvas;
+    try {
+      for (let y = y0; y < y1; ) {
+        const s = await send(tab.id, "lens/stage", { id: image.id, key: image.key, y0: y, y1 });
+        if (!s || s.gone || !s.rows) throw new GoneError("picture");
+        await new Promise((r) => setTimeout(r, Math.max(0, lastPhoto + CAPTURE_GAP_MS - Date.now())));
+        const shot = await screenshot(tab);
+        const k = shot.width / s.screenW;
+        canvas ??= new OffscreenCanvas(s.w, Math.round((y1 - y0) * s.scale));
+        canvas.getContext("2d").drawImage(shot, 0, 0, s.w * k, s.h * k, 0, Math.round((y - y0) * s.scale), s.w, s.h);
+        shot.close();
+        y += s.rows;
+      }
+    } finally {
+      await send(tab.id, "lens/unstage").catch(() => {});
+    }
+    return canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 });
+  });
+  camera = photo.catch(() => {});
+  return photo;
+}
+
+async function screenshot(tab) {
+  const inFront = async () => (await chrome.tabs.get(tab.id)).active;
+  if (!(await inFront())) throw new GoneError("tab");
+  const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }).catch((err) => {
+    throw noAccess(err) ? new AccessError("photo") : err;
+  });
+  lastPhoto = Date.now();
+  if (!(await inFront())) throw new GoneError("tab"); // never a picture of another tab
+  return createImageBitmap(await (await fetch(url)).blob());
+}
+
+// ---------------------------------------------------------------- what to translate
+
+// key -> { key, id, tab, page, way, target, auto, quick, state: "waiting" | "working" | "done" | "empty" | "failed", missed }
+const jobs = new Map();
+const answers = new Map(); // way + id -> { image, bubbles, missed }: turning back costs nothing
+let queue = [];
+let batch = []; // the pages the status line talks about
+let working = 0;
+let startedAt = 0;
+
+let looking = false;
+let next = null;
+/** Finds the pages in view and translates the new ones. [auto]: the reader only scrolled or turned the page. */
+async function look({ auto = false } = {}) {
+  if (looking) {
+    if (!next || next.auto) next = { auto };
     return;
   }
-  // A click before setup finishes waits for it instead of being lost.
-  if (!translator) {
-    say("Getting ready…");
-    await ready.catch(() => {});
-    if (!translator) return;
-  }
-  busy = true;
-  ui.translate.disabled = true;
-  const started = performance.now();
-  const tally = { ...newTally(), total: 0 };
-  if (!auto) resetStats();
-
+  looking = auto ? "auto" : "asked";
+  showWork();
   try {
-    const chosen = await decideRoute(auto);
-    if (!chosen) return;
-    const tab = await activeTab();
-    // Without page access Chrome hides the tab's URL, so only reject pages we
-    // can see aren't web pages (chrome://, the Web Store, and so on).
-    if (!tab?.id || (tab.url && !/^https?:|^file:/.test(tab.url))) {
-      throw new UserFacingError("Open a manga page in this tab first.");
-    }
-    ui.access.hidden = true;
-    await injectContentScript(tab.id).catch((err) => {
-      throw needsAccess(err) ? new AccessNeededError() : err;
-    });
-    const scan = await sendToTab(tab.id, { type: "lens/scan" });
-    if (!scan?.images?.length) {
-      if (auto) return;
-      throw new UserFacingError("No manga page in view. Scroll so the page fills the screen.");
-    }
-    if (tab.url) {
-      try {
-        originByTab.set(tab.id, new URL(tab.url).origin);
-        lastOrigin = new URL(tab.url).origin;
-        chrome.storage.session.set({ originByTab: Object.fromEntries(originByTab) }).catch(() => {});
-      } catch {}
-    }
-    if (!auto && tab.url) {
-      try {
-        autoSites.add(new URL(tab.url).hostname);
-        chrome.storage.local.set({ autoSites: [...autoSites].slice(-50) });
-      } catch {}
-    }
-    say("Capturing the page…");
-    // Chrome only captures a tab that's visible on screen; don't wait forever.
-    const dataUrl = await Promise.race([
-      chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }).catch((err) => {
-        throw needsAccess(err) ? new AccessNeededError() : err;
-      }),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new UserFacingError("Couldn't capture the page. Keep the manga tab visible and try again.")), 10000),
-      ),
-    ]);
-    const shot = await dataUrlToBitmap(dataUrl);
-    const scale = shot.width / scan.viewport.w;
-
-    const target = ui.target.value;
-    const online = navigator.onLine;
-    if (chosen === "cloud" && !online) {
-      throw new UserFacingError("You're offline. Switch to On-device to keep translating.");
-    }
-
-    for (const image of scan.images) {
-      const vis = image.visible;
-      const page = crop(shot, vis.x * scale, vis.y * scale, vis.w * scale, vis.h * scale);
-      const results = await translateImage(page, { target, chosen, online, tally, image, tab, auto }).catch(
-        (err) => {
-          throw friendlyOffline(err);
-        },
-      );
-      tally.total += results.length;
-    }
-
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
-    if (auto && !tally.total) {
-      say("Auto-translate on. Everything in view is translated.");
-      return;
-    }
-    showStats(tally, seconds);
-    recordUsage({ mode: chosen, pages: scan.images.length, device: tally.device, cloud: tally.cloud, seconds: Number(seconds), chapter: false });
-    noteRun({ mode: chosen, target, pages: scan.images.length, bubbles: tally.total, device: tally.device, cloud: tally.cloud, seconds: Number(seconds), chapter: false });
-    if (tally.total) {
-      maybeAskForFeedback({ host: $("ask"), storage })
-        .then(() => maybeAskForRating({ host: $("ask"), storage }))
-        .catch(() => {});
-    }
-    if (!auto && tally.total && ui.auto.checked) offerSiteAccess(tab).catch(() => {});
-    say(
-      tally.total
-        ? `Done. ${tally.total} bubble${tally.total === 1 ? "" : "s"} translated.`
-        : "No text found on this page.",
-    );
+    await findPages(auto);
   } catch (err) {
-    if (err instanceof AccessNeededError) {
-      const tab = await activeTab().catch(() => null);
-      showAccess("needed", originByTab.get(tab?.id) ?? "");
-      say(originByTab.get(tab?.id) ? "Mangit needs your OK to read this page." : "Click the Mangit icon in the toolbar to translate.");
-      return;
-    }
-    if (err?.name === "CloudUnavailableError") {
-      say(limitText(err.kind));
-      if (!auto) showLimitDialog({ kind: err.kind, storage, offerNano: false });
-      return;
-    }
-    console.error(err);
-    say(err instanceof UserFacingError ? err.message : friendlyError(err));
+    lookFailed(err, auto);
   } finally {
-    busy = false;
-    ui.translate.disabled = false;
-    setMeter(0);
-    refreshDeviceState();
-    if (autoPending) {
-      autoPending = false;
-      setTimeout(() => translateVisible({ auto: true }), 300);
+    looking = false;
+    showWork();
+    if (next) {
+      const again = next;
+      next = null;
+      look(again);
     }
   }
 }
 
-async function translateImage(page, { target, chosen, online, tally, image, tab, auto = false }) {
-  const toElementBox = (b) => ({
-    x: (image.visible.x - image.rect.x + b.x * image.visible.w) / image.rect.w,
-    y: (image.visible.y - image.rect.y + b.y * image.visible.h) / image.rect.h,
-    w: (b.w * image.visible.w) / image.rect.w,
-    h: (b.h * image.visible.h) / image.rect.h,
-  });
-  // Skip bubbles already translated into this language, and bubbles cut off
-  // at the edge of the screen (they're translated whole once scrolled in).
-  const done = image.done?.target === target ? image.done.boxes : [];
-  const cut = {
-    top: image.visible.y > image.rect.y + 1,
-    bottom: image.visible.y + image.visible.h < image.rect.y + image.rect.h - 1,
-    left: image.visible.x > image.rect.x + 1,
-    right: image.visible.x + image.visible.w < image.rect.x + image.rect.w - 1,
-  };
-  const overlap = (a, b) => {
-    const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-    return w > 0 && h > 0 ? (w * h) / Math.min(a.w * a.h, b.w * b.h) : 0;
-  };
-  const EDGE = 0.012;
-  const skip = (b) =>
-    (cut.top && b.y < EDGE) ||
-    (cut.bottom && b.y + b.h > 1 - EDGE) ||
-    (cut.left && b.x < EDGE) ||
-    (cut.right && b.x + b.w > 1 - EDGE) ||
-    done.some((d) => overlap(d, toElementBox(b)) > 0.4);
-  const render = (bubbles) =>
-    sendToTab(tab.id, {
-      type: "lens/render",
-      id: image.id,
-      lang: target,
-      bubbles: bubbles.map((b) => ({
-        translation: b.translation,
-        original: b.original,
-        source: b.source,
-        ms: b.ms,
-        escalated: b.escalated,
-        shape: b.shape,
-        box: toElementBox(b.box),
-      })),
-    });
+async function findPages(auto) {
+  await settings;
+  const chosen = way();
+  const target = $("target").value;
+  if (auto && (!$("auto").checked || halted || !$("notice").hidden)) return;
+  if (!auto) halted = null;
+  $("access").hidden = true;
 
-  const shown = [];
-  const bubbles = await translateCanvas(page, {
-    translator,
-    config,
-    target,
-    route: chosen,
-    online,
-    deviceReady: deviceState === "available",
-    glossary,
-    tally,
-    skip,
-    allowWholePage: !auto && !done.length,
-    onChecked: (boxes) =>
-      sendToTab(tab.id, { type: "lens/checked", id: image.id, lang: target, boxes: boxes.map(toElementBox) }).catch(() => {}),
-    onProgress: (text, fraction) => {
-      say(text);
-      setMeter(fraction);
-    },
-    onBubble: async (b) => {
-      shown.push(b);
-      await render(shown); // bubbles appear one by one as they're translated
-      showStats(tally);
-    },
-  });
-  await render(bubbles);
-  return bubbles;
-}
-
-function friendlyOffline(err) {
-  return String(err?.message) === "offline"
-    ? new UserFacingError("You're offline and this page needs the cloud. Try On-device.")
-    : err;
-}
-
-// ---------------------------------------------------------------- UI bits
-
-function say(text) {
-  ui.progress.textContent = text;
-}
-
-function setMeter(fraction) {
-  ui.meter.style.width = `${Math.round(fraction * 100)}%`;
-}
-
-function resetStats() {
-  for (const el of [ui.bubbles, ui.device, ui.cloud, ui.time]) el.textContent = "–";
-  ui.note.textContent = "";
-  ui.privacy.textContent = "";
-}
-
-function showStats(t, seconds) {
-  ui.bubbles.textContent = t.device + t.cloud;
-  ui.device.textContent = t.device;
-  ui.cloud.textContent = t.cloud;
-  if (seconds) ui.time.textContent = `${seconds}s`;
-  const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
-  const parts = [];
-  const d = avg(t.deviceMs);
-  const c = avg(t.cloudMs);
-  if (d != null) parts.push(`on-device ${d} ms/bubble`);
-  if (c != null) parts.push(`cloud ${c} ms/call`);
-  if (t.escalated) parts.push(`${t.escalated} sent for a second opinion`);
-  if (t.device) parts.push(`${t.device} cloud call${t.device === 1 ? "" : "s"} avoided`);
-  ui.note.textContent = parts.join(" · ");
-  const sent = t.cloudCalls;
-  const kept = t.device;
-  ui.privacy.dataset.state = sent ? "mixed" : "local";
-  ui.privacy.textContent = sent
-    ? `${sent} bubble image${sent === 1 ? "" : "s"} sent to the cloud · ${kept} read on your computer`
-    : kept
-      ? `Nothing left your computer. All ${kept} bubbles were read on-device.`
-      : "";
-}
-
-async function toggleOriginal() {
   const tab = await activeTab();
+  // Without page access Chrome hides the tab's address, so only refuse what we can see is not a website.
+  if (!tab?.id || (tab.url && !/^https?:|^file:/.test(tab.url))) {
+    if (auto) return;
+    throw new ReaderError("Open a manga page in this tab first.");
+  }
+  if (chosen === "device") {
+    if (auto && deviceState !== "available") return;
+    const state = await prepareDevice(nano, DEVICE_LANGUAGES[target], { ask, say });
+    refreshDevice();
+    if (state !== "ready") return;
+  }
+  if (!auto && !working) say("Looking for manga pages…");
+  await inject(tab.id);
+  if (!auto) showOriginal(await send(tab.id, "lens/toggle", { original: false }));
+  const { images } = await send(tab.id, "lens/scan", { minWidth: auto ? AUTO_MIN_WIDTH : 0 });
+  if (!images.length) {
+    if (auto) return;
+    throw new ReaderError("No manga page in view. Scroll until the page fills the screen.");
+  }
+  rememberSite(tab, auto);
+
+  const pages = await pagesInView(images, (i, whole) => readPicture(tab, i, whole), (i, y0, y1) => photograph(tab, i, y0, y1));
+  const idOf = (page) => `${target}|${page.key}`;
+  const drawn = await send(tab.id, "lens/drawn", { pages: pages.map(idOf) });
+  const found = [];
+  let busy = 0;
+  for (const page of pages) {
+    const id = idOf(page);
+    const made = drawn[id];
+    if (made && (auto || chosen === "device" || made === "mangit")) continue;
+    const key = `${tab.id}|${id}`;
+    const before = jobs.get(key);
+    if (["waiting", "working"].includes(before?.state)) {
+      busy++;
+      if (!auto) before.auto = false;
+      continue;
+    }
+    if (auto && before?.state === "failed") continue; // tried again only when the reader asks
+    found.push({ key, id, tab, page, way: chosen, target, auto, quick: !auto && chosen === "mangit" && !made && !found.length, state: "waiting" });
+  }
+  if (!found.length) {
+    if (!auto && !busy) say("Everything on the screen is translated.");
+    return;
+  }
+  add(found.slice(0, MAX_PAGES_PER_LOOK));
+}
+
+function lookFailed(err, auto) {
+  if (err instanceof AccessError) return askForAccess(err.message === "photo");
+  if (err instanceof GoneError) return auto ? undefined : say("The page changed. Press the button again.");
+  console.error(err);
+  if (!auto) say(err instanceof ReaderError ? err.message : "Something went wrong. Try again.");
+}
+
+function add(list) {
+  if (!working && !queue.length) {
+    batch = [];
+    startedAt = performance.now();
+  }
+  for (const job of list) {
+    jobs.set(job.key, job);
+    queue.push(job);
+    batch.push(job);
+  }
+  work();
+}
+
+function work() {
+  while (queue.length && working < AT_ONCE[queue[0].way]) {
+    const job = queue.shift();
+    working++;
+    translate(job).finally(() => {
+      working--;
+      work();
+      if (!working && !queue.length) finished();
+    });
+  }
+  showWork();
+}
+
+/** The reader is somewhere else now: this page is not translated, and not counted. */
+function leave(job) {
+  jobs.delete(job.key);
+  batch = batch.filter((j) => j !== job);
+}
+
+async function translate(job) {
+  const { tab, page, id, target } = job;
+  job.state = "working";
+  let partly = false;
+  const show = (bubbles, image, final) => {
+    partly = !final;
+    return send(tab.id, "lens/show", { page: id, pieces: page.pieces, image, bubbles: bubblesOn(page.pieces, bubbles), final });
+  };
   try {
-    const res = await sendToTab(tab.id, { type: "lens/toggle" });
-    ui.toggle.textContent = res?.showOriginal ? "Show translation" : "Show original";
-  } catch {
-    say("Nothing translated on this page yet.");
+    if (!(await send(tab.id, "lens/here", { pieces: page.pieces }))) return leave(job);
+    const known = `${job.way}|${id}`;
+    const answer = answers.get(known) ?? (job.way === "mangit" ? await withMangit(job, show) : await onDevice(job, show));
+    remember(answers, known, answer, KEEP_ANSWERS);
+    job.missed = answer.missed;
+    job.bubbles = answer.bubbles.length;
+    job.state = answer.image || answer.bubbles.length || answer.missed ? "done" : "empty";
+    await show(answer.bubbles, answer.image, job.way);
+  } catch (err) {
+    if (err instanceof GoneError) return leave(job);
+    console.warn("page", err);
+    if (partly) send(tab.id, "lens/drop", { page: id }).catch(() => {});
+    job.state = "failed";
+    if (err instanceof AccessError) askForAccess(true);
+    else if (err instanceof MangitError && STOPS.has(err.reason)) stop(err.reason, job);
   }
 }
 
-async function clearPage() {
-  const tab = await activeTab();
+async function withMangit({ page, target, quick }, show) {
+  const blob = await page.blob();
+  let done = false;
+  if (quick) {
+    quickRead(blob, target)
+      .then(async (bubbles) => {
+        if (done || !bubbles.length) return;
+        await show(bubbles, null, "");
+        say("Here is a quick first reading. The finished page is on its way.");
+      })
+      .catch((err) => console.info("quick reading skipped", err.reason ?? err.message));
+  }
   try {
-    await sendToTab(tab.id, { type: "lens/clear" });
-  } catch {}
-  ui.toggle.textContent = "Show original";
-  resetStats();
-  say("");
+    const made = await translatePage(blob, target, sentNames());
+    return { image: made.blob && (await dataUrl(made.blob)), bubbles: made.bubbles, missed: 0 };
+  } finally {
+    done = true;
+  }
 }
 
-class UserFacingError extends Error {}
-class AccessNeededError extends Error {}
+async function onDevice({ page, target }, show) {
+  const { bubbles, missed } = await readOnDevice(nano, await page.blob(), DEVICE_LANGUAGES[target], {
+    names: sentNames(),
+    onProgress: (text) => batch.length < 2 && say(text),
+    onBubble: (all) => show(all, null, "").catch(() => {}),
+  });
+  return { image: null, bubbles, missed };
+}
 
-async function offerSiteAccess(tab) {
-  if (!tab?.url || !/^https?:/.test(tab.url)) return;
-  const origin = new URL(tab.url).origin;
+const sentNames = () => Object.fromEntries(Object.entries(names).slice(-MAX_NAMES).map(([a, b]) => [a.slice(0, 80), b.slice(0, 80)]));
+
+const dataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+function forgetWaiting(which = () => true) {
+  for (const job of queue.filter(which)) leave(job);
+  queue = queue.filter((job) => !which(job));
+}
+
+/** Out of pages, offline and so on: one page's trouble that every other page would have too. */
+async function stop(reason, job) {
+  forgetWaiting();
+  if (halted) return; // two pages at once stop for the same reason
+  halted = reason;
+  const choice = await explainStop(reason, { b: lastBalance(), device: deviceOffered(), say, quiet: job.auto });
+  if (choice === "buy") return openSite("#get-more");
+  if (choice !== "device") return;
+  ways.find((w) => w.value === "device").checked = true;
+  local.set("way", "device");
+  showWay();
+  say("On-device is on. Press Translate this page.");
+}
+
+function showWork() {
+  const busy = looking === "asked" || working > 0 || queue.length > 0;
+  $("working").hidden = !busy;
+  $("translate").setAttribute("aria-busy", String(busy || Boolean(looking)));
+  if (working && !halted) {
+    const done = batch.filter((j) => !["waiting", "working"].includes(j.state)).length;
+    if (batch.length > 1) say(`Translating: ${done} of ${batch.length} pages done.`);
+    else if (batch[0]?.way === "mangit" && !done) say("Translating. This can take up to a minute.");
+  }
+  const missed = missedJobs().length;
+  $("missed").hidden = busy || !missed;
+  $("missed").textContent = missed === 1 ? "Read this page with Mangit (1 page)" : `Read ${plural(missed, "page")} with Mangit (${plural(missed, "page")})`;
+}
+
+const missedJobs = () => batch.filter((j) => j.missed && j.way === "device" && j.state === "done");
+
+function finished() {
+  showWork();
+  if (halted) return; // the status line says why
+  const count = (state) => batch.filter((j) => j.state === state).length;
+  const [done, empty, failed] = [count("done"), count("empty"), count("failed")];
+  const parts = [];
+  if (batch.length === 1) {
+    if (done) parts.push(missedJobs().length ? "Chrome couldn't read everything on this page." : "Done. Point at a bubble to see the original.");
+    if (empty) parts.push(batch[0].way === "mangit" ? "There is no text on this page. No page was used." : "There is no text on this page.");
+    if (failed) parts.push("That didn't work, and no page was used. Press the button to try again.");
+  } else {
+    if (done) parts.push(`${plural(done, "page")} translated.`);
+    if (empty) parts.push(`${plural(empty, "page")} had no text.`);
+    if (failed) parts.push(`${plural(failed, "page")} didn't work. Press the button to try again.`);
+  }
+  if ($("access").hidden) say(parts.join(" "));
+  if (!done) return;
+  const made = batch.filter((j) => j.state === "done");
+  noteRun({
+    mode: made[0].way, target: made[0].target, pages: made.length, seconds: Math.round((performance.now() - startedAt) / 1000),
+    bubbles: made.reduce((n, j) => n + j.bubbles, 0), missed: made.reduce((n, j) => n + j.missed, 0),
+  });
+  if (!failed) {
+    maybeAskForFeedback({ host: $("ask"), storage: local })
+      .then(() => maybeAskForRating({ host: $("ask"), storage: local }))
+      .catch(() => {});
+  }
+  const byHand = made.find((j) => !j.auto);
+  if (byHand && $("auto").checked) offerAccess(byHand.tab).catch(() => {});
+}
+
+$("translate").addEventListener("click", () => look());
+$("missed").addEventListener("click", () => {
+  halted = null;
+  add(missedJobs().map((job) => ({ ...job, way: "mangit", auto: false, quick: false, missed: 0, state: "waiting" })));
+});
+$("toggle").addEventListener("click", async () => {
+  const tab = await activeTab();
+  await send(tab.id, "lens/toggle").then(showOriginal, () => say("Nothing is translated on this page yet."));
+});
+$("clear").addEventListener("click", async () => {
+  const tab = await activeTab();
+  forgetWaiting((job) => job.tab.id === tab.id);
+  await send(tab.id, "lens/clear").catch(() => {});
+  if (!working) batch = [];
+  showOriginal(false);
+  say("");
+  showWork();
+});
+function showOriginal(on) {
+  $("toggle").textContent = on ? "Show translation" : "Show original";
+}
+
+// ---------------------------------------------------------------- translate as I read
+
+function rememberSite(tab, auto) {
+  if (!tab.url) return;
+  const { origin, hostname } = new URL(tab.url);
+  originByTab.set(tab.id, origin);
+  chrome.storage.session.set({ originByTab: Object.fromEntries(originByTab) }).catch(() => {});
+  if (auto || autoSites.has(hostname)) return;
+  autoSites.add(hostname);
+  local.set("autoSites", [...autoSites].slice(-50));
+}
+
+$("auto").addEventListener("change", async () => {
+  const on = $("auto").checked;
+  local.set("autoTranslate", on);
+  if (!on) {
+    forgetWaiting((job) => job.auto);
+    showWork();
+  }
+  say(on ? "Scroll or turn the page, and Mangit translates it." : "Pages are translated only when you press the button.");
+});
+
+// ---------------------------------------------------------------- access to the site
+
+// Shown when Chrome doesn't let us see the page yet ("needed"), or after a first translation ("offer"): with access
+// to this one site, the next chapters work without a click on the icon.
+function showAccess(mode, origin) {
+  const host = origin ? new URL(origin).hostname : "";
+  Object.assign($("access").dataset, { mode, origin });
+  $("access-allow").hidden = !origin;
+  $("access-close").textContent = origin ? "Not now" : "OK";
+  if (!origin) {
+    $("access-title").textContent = "Click the Mangit icon to translate";
+    $("access-text").textContent = "Chrome lets Mangit see a page only after you click the Mangit icon in the toolbar or press Alt+T. One click translates the page.";
+  } else {
+    $("access-title").textContent = mode === "needed" ? `Let Mangit read ${host}` : `Keep translating on ${host}?`;
+    $("access-text").textContent = "Then the next chapters on this site work without a click on the icon. Mangit gets no access to other sites.";
+    $("access-allow").textContent = `Allow on ${host}`;
+  }
+  $("access").hidden = false;
+}
+
+async function askForAccess(photo) {
+  const tab = await activeTab().catch(() => null);
+  const origin = photo ? "" : (originByTab.get(tab?.id) ?? ""); // a photo of the screen always needs the icon
+  showAccess("needed", origin);
+  say(origin ? "Mangit needs your OK to read this page." : "Click the Mangit icon in the toolbar to translate.");
+}
+
+async function offerAccess(tab) {
+  if (!tab.url || !/^https?:/.test(tab.url)) return;
+  const { origin } = new URL(tab.url);
   if (await chrome.permissions.contains({ origins: [`${origin}/*`] })) return;
-  if ((await chrome.storage.local.get(`accessDeclined:${origin}`))[`accessDeclined:${origin}`]) return;
+  if (await local.get(`accessDeclined:${origin}`)) return;
   showAccess("offer", origin);
 }
 
-// The access card. "needed": this page can't be read yet. "offer": the page
-// was translated (via the icon), offer access to just this site so next
-// chapters and auto-translate work without clicking the icon again.
-function showAccess(mode, origin) {
-  const host = origin ? new URL(origin).hostname : "";
-  ui.access.dataset.mode = mode;
-  ui.access.dataset.origin = origin || "";
-  const title = $("access-title");
-  const text = $("access-text");
-  const allow = $("access-allow");
-  if (mode === "needed" && !origin) {
-    title.textContent = "Click the Mangit icon to translate";
-    text.innerHTML = "On a new site, Chrome lets Mangit see the page only after you click the Mangit icon in the toolbar (or press <kbd>Alt</kbd> <kbd>T</kbd>). One click translates the page, and Mangit can then remember the site for you.";
-    allow.hidden = true;
-  } else {
-    title.textContent = mode === "needed" ? `Let Mangit read ${host}` : `Keep translating on ${host}?`;
-    text.textContent =
-      "Chrome forgets Mangit's access every time the page changes. Allow it on this site only, so next chapters and auto-translate work without clicking the icon again. Mangit still only reads a page when you translate.";
-    allow.hidden = false;
-    allow.textContent = `Allow on ${host}`;
-  }
-  ui.access.hidden = false;
+$("access-allow").addEventListener("click", () => {
+  const { origin, mode } = $("access").dataset;
+  // Must be asked straight from the click.
+  chrome.permissions.request({ origins: [`${origin}/*`] }).then((yes) => {
+    if (!yes) return say("No problem. Click the Mangit icon or press Alt+T on a page to translate it.");
+    $("access").hidden = true;
+    if (mode === "needed") look();
+    else say("Done. The next chapters on this site are translated as you read.");
+  });
+});
+$("access-close").addEventListener("click", () => {
+  const { origin, mode } = $("access").dataset;
+  if (mode === "offer") local.set(`accessDeclined:${origin}`, true);
+  $("access").hidden = true;
+});
+
+// ---------------------------------------------------------------- pages left, way, language
+
+const openSite = (hash) => chrome.tabs.create({ url: `${SITE}?utm_source=extension${hash}` });
+$("get-more").addEventListener("click", () => openSite("#get-more"));
+$("paid-already").addEventListener("click", () => openSite("#restore"));
+$("manage").addEventListener("click", () => openSite(""));
+
+function showBalance(b) {
+  $("pages-left").textContent = b ? b.pages_left.toLocaleString("en") : STARTING_PAGES;
+  $("pages-word").textContent = b?.pages_left === 1 ? "page left" : "pages left";
+  $("refill").textContent = b ? balanceLine(b) : "Then 20 new pages every week";
+  $("get-more").hidden = $("paid-already").hidden = !b?.can_buy;
+  $("manage").hidden = !b?.can_buy || !b.plan || b.plan.name === "lifetime";
+  if (halted === "out_of_pages" && b?.pages_left) halted = null; // bought on the website, or a new week
 }
 
-// Chrome's errors when the extension has no access to the tab.
-const needsAccess = (err) =>
-  /cannot access|permission|activeTab|host|<all_urls>|not allowed/i.test(String(err?.message ?? err));
+function showWay() {
+  const device = way() === "device";
+  const list = device ? Object.keys(DEVICE_LANGUAGES) : LANGUAGES;
+  $("target").replaceChildren(...list.map((n) => new Option(n, n)));
+  $("target").value = list.includes(wanted) ? wanted : "English";
+  $("balance").hidden = device;
+  $("auto-note").textContent = device ? "On sites you translated before" : "On sites you translated before. Each new page uses 1 page.";
+}
+let wanted = "English";
 
-function friendlyError(err) {
-  const msg = String(err?.message ?? err);
-  if (/app.?check/i.test(msg)) return "This build isn't authorised to reach the cloud model (App Check).";
-  if (/quota|429|resource.exhausted/i.test(msg)) return "The cloud model is busy. Try again in a minute, or switch to On-device.";
-  if (/network|fetch|offline/i.test(msg)) return "Couldn't reach the cloud. Switch to On-device to translate offline.";
-  if (err?.name === "DeviceLanguageError" || err?.name === "CloudUnavailableError") return msg;
-  if (/LanguageModel|on-device|API_NOT_ENABLED/i.test(msg)) return "Gemini Nano isn't available here. Nothing was sent. Switch to Cloud to translate.";
-  return "Something went wrong. Try again.";
+const deviceOffered = () => !["unavailable", "checking"].includes(deviceState);
+async function refreshDevice() {
+  deviceState = await nano.state();
+  const input = ways.find((w) => w.value === "device");
+  const off = deviceState === "unavailable";
+  input.disabled = off;
+  $("device-note").textContent = off
+    ? `Not available here. ${whyNoDevice()}`
+    : `${deviceState === "available" ? "Costs nothing." : "Costs nothing after one big download."} Pages stay on this computer. Makes more mistakes.`;
+  if (off && input.checked) {
+    // Not Mangit by itself: the reader chose to keep pages on this computer.
+    say("On-device isn't available in this browser right now. Pick Mangit to translate.");
+  }
 }
 
-// ---------------------------------------------------------------- glossary
+for (const w of ways) {
+  w.addEventListener("change", () => {
+    local.set("way", way());
+    halted = null;
+    showWay();
+  });
+}
+$("target").addEventListener("change", () => local.set("target", (wanted = $("target").value)));
+$("notice-ok").addEventListener("click", () => {
+  $("notice").hidden = true;
+  chrome.storage.local.remove("notice");
+});
+$("pinyin").addEventListener("change", () => local.set("showPinyin", $("pinyin").checked));
 
-async function loadGlossary(name) {
-  if (!name) {
-    const tab = await activeTab();
-    const remembered = (await chrome.storage.local.get(`seriesFor:${tabKey(tab)}`))[`seriesFor:${tabKey(tab)}`];
-    name = remembered ?? seriesFromTitle(tab?.title ?? "");
-  } else {
-    const tab = await activeTab();
-    await chrome.storage.local.set({ [`seriesFor:${tabKey(tab)}`]: name });
-  }
-  seriesName = name;
-  ui.series.value = name;
-  const key = `glossary:${seriesKey(name)}`;
-  mine = (await chrome.storage.local.get(key))[key] ?? {};
-  shared = {};
-  merge();
+// ---------------------------------------------------------------- character names, kept on this computer
+
+// A series is remembered per part of a site, so all its chapters use the same names.
+function seriesPlace(tab) {
   try {
-    shared = await loadShared(name);
-    merge();
-  } catch (err) {
-    console.info("Shared glossary unavailable", err?.message);
-  }
-}
-
-// A series is remembered per site path prefix, so every chapter page of the
-// same series on a site maps to the same glossary.
-function tabKey(tab) {
-  try {
-    const u = new URL(tab?.url ?? "");
-    return `${u.hostname}${u.pathname.split("/").slice(0, 3).join("/")}`;
+    const u = new URL(tab.url);
+    return `seriesFor:${u.hostname}${u.pathname.split("/").slice(0, 3).join("/")}`;
   } catch {
-    return "";
+    return "seriesFor:";
   }
 }
 
-function merge() {
-  glossary = { ...shared, ...mine };
-  renderGlossary();
+async function loadNames(typed) {
+  const tab = await activeTab().catch(() => null);
+  const place = seriesPlace(tab);
+  if (typed) await local.set(place, typed);
+  series = typed || ((await local.get(place)) ?? seriesFromTitle(tab?.title ?? ""));
+  $("series").value = series;
+  names = (await local.get(`glossary:${seriesKey(series)}`)) ?? {};
+  showNames();
 }
 
-function renderGlossary() {
-  ui.glossaryList.replaceChildren(
-    ...Object.entries(glossary).map(([src, dst]) => {
+function showNames() {
+  $("names-list").replaceChildren(
+    ...Object.entries(names).map(([from, to]) => {
       const li = document.createElement("li");
       const label = document.createElement("span");
-      label.textContent = `${src} → ${dst}`;
-      li.append(label);
-      if (!(src in mine)) {
-        const tag = document.createElement("em");
-        tag.className = "tag";
-        tag.textContent = "shared";
-        li.append(tag);
-      } else {
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.textContent = "Remove";
-        remove.setAttribute("aria-label", `Remove ${src}`);
-        remove.addEventListener("click", async () => {
-          delete mine[src];
-          await saveMine();
-        });
-        li.append(remove);
-      }
+      label.textContent = `${from} = ${to}`;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${from}`);
+      remove.addEventListener("click", () => {
+        delete names[from];
+        saveNames();
+      });
+      li.append(label, remove);
       return li;
     }),
   );
 }
 
-async function addGlossaryEntry(event) {
-  event.preventDefault();
-  const src = ui.gSrc.value.trim();
-  const dst = ui.gDst.value.trim();
-  if (!src || !dst) return;
-  mine[src] = dst;
-  ui.gSrc.value = "";
-  ui.gDst.value = "";
-  await saveMine();
-  ui.gSrc.focus();
-  if (ui.gShare.checked && seriesName) {
-    shareEntry(seriesName, src, dst).catch((err) => console.info("Couldn't share name", err?.message));
-  }
+function saveNames() {
+  local.set(`glossary:${seriesKey(series)}`, names);
+  answers.clear(); // made with other names
+  showNames();
 }
 
-async function saveMine() {
-  await chrome.storage.local.set({ [`glossary:${seriesKey(seriesName)}`]: mine });
-  merge();
+$("series").addEventListener("change", () => loadNames($("series").value.trim()));
+$("names-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const [from, to] = [$("name-from").value.trim(), $("name-to").value.trim()];
+  if (!from || !to) return;
+  names[from] = to;
+  $("names-form").reset();
+  saveNames();
+  $("name-from").focus();
+});
+
+// ---------------------------------------------------------------- start
+
+let settled;
+const settings = new Promise((r) => (settled = r)); // never translate before we know which way the reader picked
+
+async function start() {
+  const kept = await chrome.storage.local.get(["way", "target", "autoTranslate", "autoSites", "showPinyin", "notice"]);
+  wanted = LANGUAGES.includes(kept.target) ? kept.target : "English";
+  ways.find((w) => w.value === (kept.way === "device" ? "device" : "mangit")).checked = true;
+  $("auto").checked = kept.autoTranslate !== false;
+  $("pinyin").checked = kept.showPinyin !== false;
+  $("notice").hidden = !kept.notice;
+  for (const h of kept.autoSites ?? []) autoSites.add(h);
+  const { originByTab: seen } = await chrome.storage.session.get("originByTab");
+  for (const [id, origin] of Object.entries(seen ?? {})) originByTab.set(Number(id), origin);
+
+  watchBalance(showBalance);
+  showBalance(lastBalance());
+  showWay();
+  settled();
+  if (current().pass) fetchBalance().catch(() => {}); // the website may have used the same pages
+  await refreshDevice();
+  await loadNames().catch(() => {});
+
+  chrome.runtime.onMessage.addListener(async (msg, sender) => {
+    if (msg?.type === "lens/translate-shortcut") {
+      chrome.storage.session.remove("translateRequest").catch(() => {});
+      look();
+    }
+    if (msg?.type === "lens/moved" && sender.tab?.id === (await activeTab().catch(() => null))?.id) look({ auto: true });
+  });
+  chrome.tabs.onActivated.addListener(async () => {
+    loadNames().catch(() => {});
+    const tab = await activeTab().catch(() => null);
+    showOriginal(tab ? await send(tab.id, "lens/original").catch(() => false) : false);
+  });
+  chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+    if (tabId !== (await activeTab().catch(() => null))?.id) return;
+    if (info.url || info.title) loadNames().catch(() => {});
+    if (info.status !== "complete" || !tab.url) return;
+    showOriginal(false);
+    if (autoSites.has(new URL(tab.url).hostname)) setTimeout(() => look({ auto: true }), 1200); // let the pictures load
+  });
+  // The toolbar icon or Alt+T opened this panel: translate right away.
+  const { translateRequest: asked } = await chrome.storage.session.get("translateRequest");
+  if (asked && Date.now() - asked.at < 10_000) {
+    chrome.storage.session.remove("translateRequest").catch(() => {});
+    look();
+  }
 }
+start();

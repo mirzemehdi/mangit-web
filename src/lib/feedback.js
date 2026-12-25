@@ -1,13 +1,12 @@
 // Reader feedback: a "Feedback" button that is always there, and a small
-// "How was this translation?" prompt after a translation. Messages go to the
-// Firestore `feedback` collection (create-only, see firestore.rules), so the
-// team can read bug reports and fix them quickly.
+// "How was this translation?" prompt after a translation. Messages go to
+// Mangit's server, so the team can read bug reports and fix them quickly.
 //
 // What is sent: the reader's message, the kind (bug, translation, idea,
 // other), an optional email for a reply, and, if the reader leaves the box
 // ticked, a short summary of the last run (mode, language, bubble counts,
 // timings, browser). Never page images, page text or page addresses.
-import { saveFeedback } from "feedback-store"; // build.mjs: feedbackFirestore.js, or feedbackMangit.js for mangit.app
+import { saveFeedback } from "./feedbackMangit.js";
 
 const SURFACE = process.env.LENS_TARGET === "extension" ? "extension" : "web";
 const VERSION = globalThis.chrome?.runtime?.getManifest?.().version ?? "web";

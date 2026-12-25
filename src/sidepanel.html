@@ -10,95 +10,74 @@
     <header class="top">
       <img src="icons/icon48.png" alt="" width="28" height="28" />
       <h1>Mangit</h1>
-      <span id="device-status" class="chip" data-state="checking">Checking device…</span>
+      <button type="button" class="link-btn" data-feedback>Send us feedback</button>
     </header>
 
     <main>
-      <section id="setup" class="setup" hidden aria-labelledby="setup-title">
-        <h2 id="setup-title">Translate on your own computer</h2>
-        <p>Chrome can run Gemini Nano locally. Pages it reads never leave your computer, it costs nothing and works offline. It's a one-time download that Chrome manages.</p>
-        <div class="setup-actions">
-          <button id="setup-go" type="button" class="primary-small">Set up on-device</button>
-          <button id="setup-skip" type="button" class="link">Not now, use the cloud</button>
-        </div>
-        <div class="meter setup-meter" aria-hidden="true"><div id="setup-fill"></div></div>
-        <p id="setup-status" class="help" role="status" aria-live="polite"></p>
+      <section id="notice" class="card" hidden>
+        <p><b>What's new:</b> Mangit now redraws the whole page. Each page you translate uses 1 of your pages and goes to our server. To keep pages on your computer, pick On-device.</p>
+        <button id="notice-ok" type="button">Got it</button>
       </section>
 
-      <button id="translate" class="primary" type="button">
-        Translate this page
-        <kbd>Alt T</kbd>
-      </button>
-      <label class="auto-toggle"><input id="auto" type="checkbox" role="switch" /> <span>Auto-translate as I scroll <small>New bubbles and next pages, on sites you translated</small></span></label>
-      <label class="auto-toggle"><input id="pinyin" type="checkbox" role="switch" /> <span>Show pinyin for Chinese <small>Under the original text when you hover a bubble</small></span></label>
-      <p id="progress" class="progress" role="status" aria-live="polite"></p>
-      <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
+      <section class="act" aria-label="Translate">
+        <button id="translate" class="primary" type="button">Translate this page <kbd>Alt T</kbd></button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <div id="working" class="working" hidden></div>
+        <button id="missed" class="accent" type="button" hidden></button>
+        <div class="row">
+          <button id="toggle" type="button">Show original</button>
+          <button id="clear" type="button">Clear</button>
+        </div>
+      </section>
       <div id="ask"></div>
-      <section id="access" class="access" hidden aria-labelledby="access-title">
+      <section id="access" class="card" hidden aria-labelledby="access-title">
         <h2 id="access-title"></h2>
         <p id="access-text"></p>
-        <div class="access-actions">
+        <div class="card-actions">
           <button id="access-allow" class="primary" type="button"></button>
           <button id="access-close" type="button">Not now</button>
         </div>
       </section>
 
-      <section class="controls" aria-label="Options">
-        <fieldset class="segmented">
-          <legend>Where the AI runs</legend>
-          <label><input type="radio" name="route" value="auto" checked /> <span>Hybrid</span></label>
-          <label><input type="radio" name="route" value="device" /> <span>On-device</span></label>
-          <label><input type="radio" name="route" value="cloud" /> <span>Cloud</span></label>
-        </fieldset>
-        <p id="route-help" class="help"></p>
-
-        <label class="field">
-          <span>Translate to</span>
-          <select id="target"></select>
-        </label>
+      <section id="balance" class="balance" aria-label="Your pages">
+        <p><b id="pages-left">40</b> <span id="pages-word">pages left</span><small id="refill">Then 20 new pages every week</small></p>
+        <button id="get-more" class="accent" type="button" hidden>Get more pages</button>
+        <div class="links">
+          <button id="paid-already" class="link-btn" type="button" hidden>Already paid?</button>
+          <button id="manage" class="link-btn" type="button" hidden>Manage your plan</button>
+        </div>
       </section>
 
-      <section class="stats" aria-label="Last page">
-        <h2>Last page</h2>
-        <dl>
-          <div><dt>Bubbles</dt><dd id="stat-bubbles">–</dd></div>
-          <div><dt>On-device</dt><dd id="stat-device">–</dd></div>
-          <div><dt>Cloud</dt><dd id="stat-cloud">–</dd></div>
-          <div><dt>Time</dt><dd id="stat-time">–</dd></div>
-        </dl>
-        <p id="stat-privacy" class="privacy"></p>
-        <p id="stat-note" class="help"></p>
-      </section>
+      <fieldset class="ways">
+        <legend>How to translate</legend>
+        <label><input type="radio" name="way" value="mangit" checked /><span><b>Mangit</b>Redraws the whole page. The page goes to our server.</span></label>
+        <label><input type="radio" name="way" value="device" /><span><b>On-device</b><i id="device-note">Checking this browser…</i></span></label>
+      </fieldset>
 
-      <div class="row">
-        <button id="toggle" type="button">Show original</button>
-        <button id="clear" type="button">Clear</button>
+      <label class="field"><span>Translate to</span><select id="target"></select></label>
+
+      <div class="switches">
+        <label class="switch"><input id="auto" type="checkbox" role="switch" /> <span>Translate as I read<small id="auto-note"></small></span></label>
+        <label class="switch"><input id="pinyin" type="checkbox" role="switch" /> <span>Show pinyin for Chinese<small>Under the original text when you point at a bubble</small></span></label>
       </div>
 
-      <button id="open-file" type="button" class="file-btn">Open a PDF, CBZ, CBR or EPUB…</button>
-
-      <section class="glossary" aria-labelledby="glossary-title">
-        <h2 id="glossary-title">Character names</h2>
-        <label class="field">
-          <span>Series</span>
-          <input id="series" placeholder="Series name" autocomplete="off" />
-        </label>
-        <p class="help">Names you add keep translations consistent, on-device and in the cloud. Shared names come from other readers of this series.</p>
-        <ul id="glossary-list"></ul>
-        <form id="glossary-form" class="glossary-add">
-          <input id="g-src" placeholder="Original (ルフィ)" aria-label="Original name" maxlength="40" required />
-          <input id="g-dst" placeholder="Translation (Luffy)" aria-label="Translated name" maxlength="40" required />
-          <button type="submit" aria-label="Add name">Add</button>
+      <details class="names">
+        <summary>Character names</summary>
+        <p class="help">Write a name the way you want to see it. Mangit uses it on every page of this series.</p>
+        <label class="field"><span>Series</span><input id="series" autocomplete="off" /></label>
+        <ul id="names-list"></ul>
+        <form id="names-form">
+          <label class="field"><span>Original name</span><input id="name-from" maxlength="80" required placeholder="ルフィ" /></label>
+          <label class="field"><span>Your spelling</span><input id="name-to" maxlength="80" required placeholder="Luffy" /></label>
+          <button type="submit">Add name</button>
         </form>
-        <label class="check"><input id="g-share" type="checkbox" checked /> Share names with other readers of this series</label>
-      </section>
+      </details>
     </main>
 
     <footer>
-      <p class="foot-links"><a href="https://mangit.app/translate/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://mangit.app/translate/" target="_blank" rel="noopener">Web translator</a> · <button type="button" class="link-btn" data-feedback>Send us feedback</button></p>
-      <a href="https://mangit.app/?utm_source=mangit_web&utm_medium=extension" target="_blank" rel="noopener">
-        Reading on your phone? <strong>Get the Mangit app</strong> for full-chapter translations with cleaned art.
-      </a>
+      <p>Have a PDF, CBZ or EPUB? <a id="open-file" href="https://mangit.app/translate/?utm_source=extension&amp;utm_medium=open_file" target="_blank" rel="noopener">Open it on mangit.app</a></p>
+      <p>Reading on your phone? <a href="https://mangit.app/?utm_source=mangit_web&amp;utm_medium=extension" target="_blank" rel="noopener">Get the Mangit app</a></p>
+      <p><a href="https://mangit.app/translate/privacy" target="_blank" rel="noopener">Privacy</a></p>
     </footer>
 
     <script type="module" src="sidepanel.js"></script>
